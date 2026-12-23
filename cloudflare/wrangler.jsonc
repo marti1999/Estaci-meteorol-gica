@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "estacio-en-directe",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "STATION_ID": "ILLIDE13",
+    "TZ_NAME": "Europe/Madrid",
+    "ALLOWED_ORIGIN": "https://marti1999.github.io"
+  },
+  "durable_objects": { "bindings": [{ "name": "STATION", "class_name": "Station" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Station"] }]
+}

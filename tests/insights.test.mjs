@@ -4,9 +4,10 @@ import { sunTimes, summarize, boilingPoint, windName, localParts, addDays } from
 import * as I from '../site/js/insights.js';
 import { niceTicks, bucket } from '../site/js/charts.js';
 import { demoData } from '../scripts/demo.mjs';
-import { createClient, toCurrent, toPoint, toPoints } from '../scripts/wu.mjs';
-import { discover, allowance, toDays } from '../scripts/update.mjs';
-import { cleanPoints } from '../scripts/clean.mjs';
+import { createClient } from '../scripts/wu.mjs';
+import { discover, allowance } from '../scripts/update.mjs';
+import { cleanPoints } from '../site/js/clean.js';
+import { toCurrent, toPoint, toPoints, toDays, mergeLive } from '../site/js/readings.js';
 import { toCsv, fromCsv } from '../scripts/store.mjs';
 import { computeNormals } from '../scripts/openmeteo.mjs';
 
@@ -129,4 +130,16 @@ test('normals i eixos', () => {
   const t = niceTicks(-3.2, 14.9); assert.ok(t[0] <= -3.2 && t.at(-1) >= 14.9);
   const days = Array.from({ length: 365 }, (_, i) => ({ d: addDays('2026-01-01', i), tmax: i, tmin: 0, rain: 1 }));
   assert.equal(bucket(days, null, 60).reduce((s, b) => s + b.rain, 0), 365);
+});
+
+test('dades en directe sobre un fitxer antic', () => {
+  const obs = (d, m, temp, extra = {}) => ({ obsTimeLocal: `${d} ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`, humidityAvg: 60, metric: { tempAvg: temp, tempHigh: temp, tempLow: temp, precipTotal: 0, ...extra } });
+  const run = (d, t, to) => Array.from({ length: to / 5 }, (_, i) => obs(d, i * 5, i === 30 ? t + 20 : t));
+  const old = { station: cfg, generatedAt: NOW - 9 * 36e5, points: series(), current: { temp: 1 }, daily: [{ d: '2026-12-21', tmax: 9 }], corrections: [{ d: '2026-12-21', k: 'temp', m: 1, to: 1 }] };
+  const live = { yesterday: run('2026-12-22', 12, 1440), today: run('2026-12-23', 8, 600), current: [{ epoch: NOW / 1000, humidity: 60, metric: { temp: 8.4, windChill: 8.4 } }] };
+  const r = mergeLive(old, live, NOW);
+  assert.equal(r.current.temp, 8.4); assert.deepEqual(r.daily.map((d) => [d.d, d.tmax]), [['2026-12-21', 9], ['2026-12-22', 12]]);
+  assert.equal(r.corrections.length, 3); assert.equal(Math.max(...r.points.map((p) => p.temp)), 12);
+  assert.equal(mergeLive(r, live, NOW).corrections.length, 3); // repetir-ho no duplica res
+  assert.equal(mergeLive(old, {}, NOW), old);
 });

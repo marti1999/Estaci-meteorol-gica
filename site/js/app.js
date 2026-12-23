@@ -3,6 +3,8 @@ import { article, num, deg, clock, clockMs, dayShort, weekday, capital, plural }
 import * as I from './insights.js';
 import { dayChart, tempHistory, rainHistory, bucket, spark, el, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
+import { mergeLive } from './readings.js';
+import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,7 +147,28 @@ async function load() {
     // Amb dades ja carregades, la pàgina les manté i ho torna a provar més tard.
     if (!data) { $('updated').textContent = 'Sense connexió'; $('headline').textContent = 'No s’han pogut carregar les dades. Torna-ho a provar d’aquí a uns minuts.'; }
   }
-  if (data) render();
+  if (!data) return;
+  render();
+  if (!data.demo) await refresh();
+}
+
+const FORECAST_AGE = 60 * 60 * 1000;
+let forecastAt = 0, forecastNow = null;
+/** Completa el fitxer publicat amb dades del moment. Si falla, es queda el que ja es veia. */
+async function refresh() {
+  const jobs = [];
+  if (data.liveUrl) {
+    jobs.push(fetch(data.liveUrl, { signal: AbortSignal.timeout(20000) })
+      .then((r) => { if (!r.ok) throw new Error(`Dades en directe: HTTP ${r.status}`); return r.json(); })
+      .then((live) => { data = mergeLive(data, live, Date.now()); }));
+  }
+  if (Date.now() - Math.max(data.generatedAt, forecastAt) > FORECAST_AGE) {
+    jobs.push(fetchForecast(data.station, 1).then((f) => { forecastNow = f; forecastAt = Date.now(); }));
+  }
+  const done = await Promise.allSettled(jobs);
+  for (const d of done) if (d.status === 'rejected') console.warn(d.reason);
+  if (forecastAt > data.generatedAt) data.forecast = forecastNow;
+  if (jobs.length) render();
 }
 
 pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });

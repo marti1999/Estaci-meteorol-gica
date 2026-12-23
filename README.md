@@ -7,7 +7,7 @@ Web de l'estació [ILLIDE13](https://www.wunderground.com/dashboard/pws/ILLIDE13
 1. Cada 5 minuts, si GitHub llança la tasca a temps, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
 2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Qui visita la web només llegeix aquest fitxer.
 3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (600 com a màxim) no s'arribi mai al límit gratuït de 1.500.
-4. `scripts/clean.mjs` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
+4. `site/js/clean.js` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
 
 GitHub pot endarrerir les tasques programades quan va carregat, així que alguna actualització pot trigar força més.
 
@@ -40,3 +40,12 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `scripts/` | Descàrrega de dades i dades d'exemple |
 
 Dades de previsió i clima: [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
+
+## Dades en directe (opcional)
+
+GitHub no garanteix l'horari de les tasques. La carpeta `cloudflare/` és un petit servei gratuït que, quan algú obre la web, demana les lectures del moment a Weather Underground com a màxim cada 5 minuts i 700 vegades al dia. Guarda la clau com a secret.
+
+1. Obre <https://deploy.workers.cloudflare.com/?url=https://github.com/marti1999/Estaci-meteorol-gica/tree/main/cloudflare>, entra amb un compte gratuït de Cloudflare i enganxa la clau a `WU_API_KEY`.
+2. Posa l'adreça que et doni (`https://….workers.dev`) a `liveUrl`, dins de `config.json`.
+
+Si el servei no respon, la web mostra les últimes dades publicades per GitHub.

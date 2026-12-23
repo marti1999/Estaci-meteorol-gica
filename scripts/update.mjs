@@ -1,12 +1,13 @@
 // Descarrega les dades i escriu site/data/weather.json. S'executa a GitHub Actions.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { createClient, toCurrent, toPoints } from './wu.mjs';
-import { fetchForecast, fetchNormals } from './openmeteo.mjs';
+import { createClient } from './wu.mjs';
+import { fetchNormals } from './openmeteo.mjs';
 import { demoData } from './demo.mjs';
-import { cleanPoints } from './clean.mjs';
 import { listDays, saveDay, loadDay } from './store.mjs';
-import { addDays, localParts, summarize, isNum } from '../site/js/meteo.js';
+import { addDays, localParts } from '../site/js/meteo.js';
+import { toCurrent, toPoints, assemble } from '../site/js/readings.js';
+import { fetchForecast } from '../site/js/forecast.js';
 
 const root = new URL('../', import.meta.url);
 const RAW = new URL('data/raw/', root);
@@ -38,15 +39,6 @@ export async function discover(get, today, maxChunks = 180) {
 export function allowance(usage, now) {
   const used = usage.filter((u) => now - u.t < 864e5).reduce((s, u) => s + u.n, 0);
   return Math.max(0, Math.min(PER_RUN, HISTORY_BUDGET - used));
-}
-
-export function toDays(points) {
-  const by = Map.groupBy ? Map.groupBy(points, (p) => p.d) : points.reduce((m, p) => m.set(p.d, [...(m.get(p.d) ?? []), p]), new Map());
-  const r = (v, n = 1) => (isNum(v) ? +v.toFixed(n) : null);
-  return [...by].map(([d, pts]) => {
-    const s = summarize(pts);
-    return { d, tmax: r(s.tmax), tmin: r(s.tmin), tavg: r(s.tavg), wind: r(s.wind), gust: r(s.gust), press: r(s.pmax), rain: r(s.rain), solar: r(s.solarMax, 0), uv: r(s.uv, 0) };
-  }).filter((d) => d.tmax !== null || d.rain !== null);
 }
 
 async function main() {
@@ -99,22 +91,7 @@ async function main() {
     const all = [];
     for (const d of [...have].sort()) if (d < today) all.push(...await loadDay(RAW, d));
     all.push(...extra, ...todayPts);
-    // La lectura instantània passa el mateix filtre que la resta.
-    let live = null;
-    if (current && isNum(current.epoch)) {
-      const at = localParts(current.epoch * 1000, config.tz);
-      live = { ...current, d: at.date, m: at.minute, thi: current.temp, tlo: current.temp, live: true };
-      all.push(live);
-    }
-    const { points, log } = cleanPoints(all);
-    let cur = null;
-    if (live) {
-      const { d, m, thi, tlo, live: _l, ...c } = points.pop();
-      // Si la temperatura s'ha corregit, la sensació original ja no val.
-      cur = { ...c, feels: c.temp === current.temp ? current.feels : c.temp };
-    }
-    const daily = toDays(points).filter((d) => d.d < today);
-    const recent = points.filter((p) => p.d >= yesterday);
+    const { current: cur, points: recent, daily, corrections: log } = assemble(all, current, today, config.tz);
 
     let normals = await readJson('data/normals.json', null);
     if (!normals) {
@@ -130,7 +107,7 @@ async function main() {
     console.log(`${get.count} peticions, ${pending} dies pendents. Incidències corregides: ${JSON.stringify(by)}`);
   }
   await mkdir(new URL('site/data/', root), { recursive: true });
-  await writeFile(new URL('site/data/weather.json', root), JSON.stringify({ station, ...out }));
+  await writeFile(new URL('site/data/weather.json', root), JSON.stringify({ station, liveUrl: config.liveUrl || null, ...out }));
   console.log(`Fet: ${out.points.length} punts, ${out.daily.length} dies d’historial.`);
 }
 

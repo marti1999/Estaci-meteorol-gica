@@ -4,5 +4,6 @@
   "lat": 41.59,
   "lon": 2.22,
   "elevation": 180,
-  "tz": "Europe/Madrid"
+  "tz": "Europe/Madrid",
+  "liveUrl": ""
 }

@@ -1,0 +1,12 @@
+{
+  "name": "estacio-en-directe",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "4.174.0" },
+  "cloudflare": {
+    "bindings": {
+      "WU_API_KEY": { "description": "La clau de l'API, de [Weather Underground](https://www.wunderground.com/member/api-keys)." }
+    }
+  }
+}

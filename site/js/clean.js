@@ -2,7 +2,7 @@
 //
 // Un salt real (una tempesta que refresca) es queda al valor nou. Un error salta i torna de cop
 // al nivell d'abans. Per això només es descarta el que fa el salt d'anada i el de tornada.
-import { isNum } from '../site/js/meteo.js';
+import { isNum } from './meteo.js';
 
 const RULES = {
   // min/max: límits físics per a la zona. jump: salt sospitós entre dues lectures seguides.
