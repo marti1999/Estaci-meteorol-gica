@@ -88,11 +88,12 @@ function axis(svg, ticks, y, W, left, dig) {
   }
 }
 
-/** Dues línies sobre el mateix eix: A és la que es mira i B, la de comparació. Cada punt és [x, valor]. */
-function lineChart(svg, { A, B, s, names, max, ticks: xt, slots, tol, gap, title, about }) {
+/** Dues línies sobre el mateix eix: A és la que es mira i B, la de comparació. Cada punt és [x, valor].
+    Si les línies són mitjanes, `dotsA` i `dotsB` són les lectures reals: es dibuixen com a punts les que queden per sobre. */
+function lineChart(svg, { A, B, dotsA = [], dotsB = [], s, names, max, ticks: xt, slots, tol, gap, title, about }) {
   clear(svg);
   const W = svg.clientWidth, H = svg.clientHeight;
-  const all = [...A, ...B].map((p) => p[1]).filter(isNum);
+  const all = [...A, ...B, ...dotsA, ...dotsB].map((p) => p[1]).filter(isNum);
   if (!all.length || !W) { svg.setAttribute('aria-label', 'Gràfic sense dades'); svg.append(el('text', { x: 0, y: 30 }, 'No hi ha dades per a aquest gràfic.')); return; }
   const lo = s.zero ? 0 : Math.min(...all), hi = Math.max(...all, s.zero ? s.min ?? 1 : lo + 1);
   const ticks = niceTicks(lo, hi);
@@ -101,6 +102,13 @@ function lineChart(svg, { A, B, s, names, max, ticks: xt, slots, tol, gap, title
   const y = (v) => T + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - T - b);
   axis(svg, ticks, y, W, L, 1);
   for (const [at, text] of xt) svg.append(el('text', { x: x(at), y: H - 6, 'text-anchor': at === max ? 'end' : 'middle' }, text));
+  const dots = (raw, line, color, r, opacity) => {
+    const mean = new Map(line);
+    const d = raw.filter(([m, v]) => isNum(v) && v > mean.get(m)).map(([m, v]) => `M${x(m).toFixed(1)} ${y(v).toFixed(1)}h0`).join('');
+    if (d) svg.append(el('path', { d, stroke: color, 'stroke-width': r * 2, 'stroke-linecap': 'round', opacity }));
+  };
+  dots(dotsB, B, 'var(--yday)', 1.5, 0.45);
+  dots(dotsA, A, 'var(--today)', 1.8, 0.6);
   svg.append(el('path', { d: path(B, x, y, gap), fill: 'none', stroke: 'var(--yday)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
   svg.append(el('path', { d: path(A, x, y, gap), fill: 'none', stroke: 'var(--today)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   const last = A.filter((p) => isNum(p[1])).at(-1);
@@ -114,9 +122,11 @@ function lineChart(svg, { A, B, s, names, max, ticks: xt, slots, tol, gap, title
   const hair = el('line', { y1: T, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
   svg.append(hair);
   const near = (a, m) => a.reduce((p, q) => (isNum(q[1]) && Math.abs(q[0] - m) <= tol && (!p || Math.abs(q[0] - m) < Math.abs(p[0] - m)) ? q : p), null);
+  // La lectura més alta del voltant, perquè els punts també es puguin llegir.
+  const peak = (raw, m) => { const v = raw.filter((p) => isNum(p[1]) && Math.abs(p[0] - m) <= 7.5).map((p) => p[1]); return v.length ? `, màxim ${num(Math.max(...v))}` : ''; };
   interact(svg, slots.length, (i) => x(slots[i]), (i) => {
     const a = near(A, slots[i]), c = near(B, slots[i]);
-    return `${title(slots[i])}\n${names[0]}: ${a ? `${num(a[1])} ${s.unit}` : '–'}\n${names[1]}: ${c ? `${num(c[1])} ${s.unit}` : '–'}`;
+    return `${title(slots[i])}\n${names[0]}: ${a ? `${num(a[1])} ${s.unit}${peak(dotsA, slots[i])}` : '–'}\n${names[1]}: ${c ? `${num(c[1])} ${s.unit}${peak(dotsB, slots[i])}` : '–'}`;
   }, (i) => {
     if (i === null) hair.setAttribute('visibility', 'hidden');
     else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(slots[i])); hair.setAttribute('x2', x(slots[i])); }
@@ -128,7 +138,7 @@ export function dayChart(svg, today, yesterday, s, names = s.names ?? ['Avui', '
   const raw = (a) => a.map((p) => [p.m, p[s.key]]);
   const pull = (a) => (s.smooth ? smooth(raw(a), s.smooth) : raw(a));
   lineChart(svg, {
-    A: pull(today), B: pull(yesterday), s, names, max: 1440, ticks: [0, 6, 12, 18, 24].map((h) => [h * 60, `${h} h`]), slots: Array.from({ length: 97 }, (_, i) => i * 15),
+    A: pull(today), B: pull(yesterday), ...(s.smooth && { dotsA: raw(today), dotsB: raw(yesterday) }), s, names, max: 1440, ticks: [0, 6, 12, 18, 24].map((h) => [h * 60, `${h} h`]), slots: Array.from({ length: 97 }, (_, i) => i * 15),
     tol: 10, gap: 45, title: clock, about: `${names[0].toLowerCase()} i ${names[1].toLowerCase()}`,
   });
 }

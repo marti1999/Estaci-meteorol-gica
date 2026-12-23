@@ -108,7 +108,7 @@ const dayUnit = (s) => (s.key === 'rain' ? 'mm acumulats' : s.smooth ? `${s.unit
 function day() {
   if (per) { periodChart(); return; }
   $('dayTitle').textContent = 'Avui comparat amb ahir'; $('keyA').textContent = 'Avui'; $('keyB').textContent = 'Ahir'; $('keyBox').hidden = false;
-  $('unit').textContent = dayUnit(series); dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
+  $('unit').textContent = dayUnit(series); $('dotKey').hidden = !series.smooth; dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
 }
 
 function forecast() {
@@ -178,10 +178,10 @@ function periodChart() {
   $('keyA').textContent = names[0]; $('keyB').textContent = single ? names[1] : P.periodName(before);
   $('keyBox').hidden = !has;
   if (single) {
-    $('unit').textContent = dayUnit(series);
+    $('unit').textContent = dayUnit(series); $('dotKey').hidden = !series.smooth;
     dayChart($('dayChart'), per.points, per.prevPoints, series, names);
   } else {
-    $('unit').textContent = DAILY_UNIT[series.key];
+    $('unit').textContent = DAILY_UNIT[series.key]; $('dotKey').hidden = true;
     const B = P.dailySeries(per.prev, before.from, series.key).filter(([i]) => i < n);
     spanChart($('dayChart'), P.dailySeries(per.rows, from, series.key), B, n, series, names, (i) => dayShort(addDays(from, i)), (i) => capital(dayLong(addDays(from, i))));
   }
