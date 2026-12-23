@@ -263,7 +263,7 @@ const MORE = [
   { name: 'Humitat i punt de rosada', info: 'hum', color: 'var(--rain)', line: (b) => b.hum, sum: (l) => `${fromTo(l, 'hmin', 'hmax', ' %')}. Rosada: ${fromTo(l, 'dmin', 'dmax', '°').toLowerCase()}`,
     keys: [['box', 'Humitat, de mínima a màxima, %'], ['', 'Punt de rosada mitjà, °C (eix dret)', 'var(--good)']], draw: rangeHistory, lo: 'hmin', hi: 'hmax', avg: 'hum', unit: ' %', dig: 0, max: 100,
     second: { key: 'dew', line: true, color: 'var(--good)' }, more: (d) => (isNum(d.dew) ? `\nPunt de rosada: ${deg(d.dew)}` : '') },
-  { name: 'Vent i ratxes, km/h', info: 'wind', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? `Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : 'Sense lectures'), keys: [['box', 'Vent mitjà'], ['box pale', 'Ratxa màxima']], draw: columnHistory, key: 'wind', back: 'gust', min: 10, text: (d) => `Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
+  { name: 'Vent i ratxes, km/h', info: 'wind', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? `Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : 'Sense lectures'), keys: [['box', 'Vent mitjà'], ['point', 'Ratxa màxima', 'var(--today)']], draw: columnHistory, key: 'wind', second: { key: 'gust', same: true, color: 'var(--today)' }, min: 10, text: (d) => `Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
   { name: 'Direcció del vent', info: 'dir', color: 'var(--air)', line: (b) => P.mainWind(b.rose)?.i ?? null, sum: (l) => windText(allRoses(l)), keys: [['box', 'Com més intens, més vent d’aquella direcció']], draw: roseHistory, text: (d) => windText(d.rose) },
   { name: 'Pressió, hPa', info: 'press', color: 'var(--press)', line: (b) => b.press, sum: (l) => fromTo(l, 'pmin', 'pmax', ' hPa'), keys: [['box', 'De mínima a màxima']], draw: rangeHistory, lo: 'pmin', hi: 'pmax', avg: 'press', unit: ' hPa' },
   { name: 'Radiació solar i índex UV', info: 'solar', color: 'var(--ray)', zero: true, line: (b) => b.solar, sum: (l) => `${top(l, 'solar', ' W/m²')}${isNum(maxOf(l, 'uv')) ? `. UV: ${num(maxOf(l, 'uv'), 0)}` : ''}`, keys: [['box', 'Radiació màxima, W/m²'], ['point', 'Índex UV màxim (eix dret)', 'var(--press)']], draw: columnHistory, key: 'solar', min: 100, dig: 0,
@@ -336,7 +336,7 @@ async function history() {
     zoom = [...zoom, bars[i]]; hideTip(); history();
   } : null;
   $('normKey').hidden = !ctx.normals || unit === 'hour';
-  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, unit: '°', color: 'var(--today)', name: 'Temperatura mínima i màxima' }, pick);
+  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, onWick: (any) => { $('wickKey').hidden = !any; $('wickNone').hidden = any || !bars.some((b) => isNum(b.fmax)); }, unit: '°', color: 'var(--today)', name: 'Temperatura mínima i màxima' }, pick);
   columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: 'Pluja i intensitat', second: { key: 'rate', when: (d) => d.rain > 0 && d.rate > 0, min: 2, color: 'var(--today)' }, text: (d) => `${num(d.rain)} mm${d.rain > 0 && d.rate > 0 ? `\nIntensitat màxima: ${num(d.rate)} mm/h` : ''}` }, pick);
   shown = { bars, pick }; moreCharts();
 

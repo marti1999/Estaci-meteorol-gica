@@ -170,9 +170,9 @@ function second(svg, bars, f, ticks, o) {
   const show = (d) => isNum(d[o.key]) && (!o.when || o.when(d));
   const v = bars.filter(show).map((d) => d[o.key]);
   if (!v.length) return;
-  const T = alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
+  const T = o.same ? ticks : alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
   const y = (q) => f.y(ticks[0] + ((q - T[0]) / (T.at(-1) - T[0])) * (ticks.at(-1) - ticks[0]));
-  for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
+  if (!o.same) for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
   if (o.line) svg.append(el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: 'var(--bg)', 'stroke-width': 5, 'stroke-linejoin': 'round' }), el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: o.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   if (!o.line || bars.length <= 31) bars.forEach((d, i) => { if (show(d)) svg.append(el('circle', { cx: f.x(i), cy: y(d[o.key]), r: f.slot < 8 ? 3 : 4.5, fill: o.color, stroke: 'var(--bg)', 'stroke-width': 1.5 })); });
 }
@@ -185,6 +185,7 @@ export function rangeHistory(svg, bars, o, pick) {
   const has = (d) => isNum(d[o.hi]) && isNum(d[o.lo]);
   // Bigotis: fins on arriba una altra mesura quan surt de la barra (la sensació tèrmica).
   const over = (d) => (o.wick && has(d) && d[o.wick.hi] - d[o.hi] >= 0.5 ? d[o.wick.hi] : null), under = (d) => (o.wick && has(d) && isNum(d[o.wick.lo]) && d[o.lo] - d[o.wick.lo] >= 0.5 ? d[o.wick.lo] : null);
+  o.onWick?.(bars.some((d) => isNum(over(d)) || isNum(under(d))));
   const vals = bars.flatMap((d) => [d[o.hi], d[o.lo], over(d), under(d), ...(o.band ? [d.nmax, d.nmin] : [])]).filter(isNum);
   if (!bars.some(has) || !svg.clientWidth) { empty(svg); return; }
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals)).filter((t) => t <= (o.max ?? Infinity));
@@ -209,33 +210,31 @@ export function rangeHistory(svg, bars, o, pick) {
   interact(svg, bars.length, x, (i) => {
     const d = bars[i];
     if (!has(d)) return `${d.name}\nSense lectures`;
-    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${isNum(over(d)) || isNum(under(d)) ? `\nSensació: ${[isNum(over(d)) ? `fins a ${v(over(d))}` : '', isNum(under(d)) ? `mínima de ${v(under(d))}` : ''].filter(Boolean).join(', ')}` : ''}${o.more?.(d) ?? ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
+    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${o.wick && isNum(d[o.wick.hi]) ? `\nSensació: ${isNum(over(d)) || isNum(under(d)) ? `${v(d[o.wick.lo])} a ${v(d[o.wick.hi])}` : 'igual que la temperatura'}` : ''}${o.more?.(d) ?? ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
   }, dim(nodes), pick);
 }
 
-/** Columnes des de zero. `back`, si n'hi ha, és una columna més clara al darrere. */
+/** Columnes des de zero. Amb `second.same`, els punts van sobre el mateix eix que les columnes. */
 export function columnHistory(svg, bars, o, pick) {
   clear(svg);
-  const front = bars.map((d) => d[o.key]).filter(isNum), tallKey = o.back ?? o.key;
-  const vals = bars.flatMap((d) => [d[o.key], d[tallKey]]).filter(isNum);
+  const front = bars.map((d) => d[o.key]).filter(isNum);
+  const vals = o.second?.same ? [...front, ...bars.map((d) => d[o.second.key]).filter(isNum)] : front;
   if (!front.length || !svg.clientWidth) { empty(svg); return; }
-  const max = Math.max(...bars.map((d) => d[tallKey]).filter(isNum), 0);
+  const max = Math.max(...front, 0);
   const ticks = niceTicks(0, Math.max(o.min, ...vals), 3);
   const f = frame(svg, bars, ticks, 20, 34), { W, L, x, y, w } = f;
-  const column = (i, v, opacity) => {
+  const column = (i, v) => {
     const h = Math.max(1.5, y(0) - y(v)), r = Math.min(4, w / 2, h);
-    return el('path', { d: `M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}Z`, fill: o.color, 'fill-opacity': opacity });
+    return el('path', { d: `M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}Z`, fill: o.color });
   };
   const nodes = bars.map((d, i) => {
-    const g = el('g');
-    if (o.back && d[o.back] > 0) g.append(column(i, d[o.back], 0.35));
-    if (d[o.key] > 0) g.append(column(i, d[o.key], 1));
-    if (!g.childNodes.length) return null;
-    svg.append(g); return g;
+    if (!(d[o.key] > 0)) return null;
+    const c = column(i, d[o.key]);
+    svg.append(c); return c;
   });
   if (o.second) second(svg, bars, f, ticks, o.second);
   if (max > 0 && !o.second) {
-    const i = bars.findIndex((d) => d[tallKey] === max);
+    const i = bars.findIndex((d) => d[o.key] === max);
     svg.append(el('text', { x: Math.max(L + 24, Math.min(W - 28, x(i))), y: y(max) - 6, 'text-anchor': 'middle', style: 'fill:var(--ink);font-weight:600' }, num(max, o.dig ?? 1)));
   }
   about(svg, o.name);

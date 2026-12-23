@@ -95,7 +95,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
 .tip.wide{max-width:min(320px,calc(100vw - 16px));padding:12px 14px;font-size:15px}
 .more{margin-top:8px}.more details{margin:0;border-bottom:1px solid var(--line)}.more summary{display:grid;grid-template-columns:18px minmax(0,270px) minmax(0,1fr) 180px;align-items:center;gap:12px;min-height:60px;list-style:none}.more summary::-webkit-details-marker{display:none}
 .more summary>.ic{width:18px;height:18px;color:var(--soft);transition:transform .15s}.more [open]>summary>.ic{transform:rotate(90deg)}.more b{font-weight:600;display:flex;align-items:center;justify-self:start}.more .why{flex:none}.more .sum{color:var(--soft)}.more .spark{width:100%;height:30px;overflow:visible}.more [open] .spark{visibility:hidden}
-.more .legend{margin-top:0}.more .chart{height:200px;margin-bottom:18px}.k.pale{opacity:.35}
+.more .legend{margin-top:0}.more .chart{height:200px;margin-bottom:18px}
 #histRows td{white-space:nowrap}
 .recs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 32px;margin-top:22px}
 .recs dt{color:var(--soft)}.recs dd b{display:block;font-size:clamp(30px,4vw,42px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
