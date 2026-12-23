@@ -1,0 +1,127 @@
+// Càlculs meteorològics i astronòmics. Funcions pures, sense DOM.
+const RAD = Math.PI / 180;
+
+export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Data (AAAA-MM-DD) i minut del dia en una zona horària. */
+export function localParts(ms, tz) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, minute: +p.hour * 60 + +p.minute };
+}
+
+export function addDays(date, n) {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export const daysBetween = (a, b) =>
+  Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+
+/** Posició del sol (graus), algorisme simplificat de la NOAA. */
+export function sunPosition(ms, lat, lon) {
+  const T = (ms / 864e5 + 2440587.5 - 2451545) / 36525;
+  const L = (280.46646 + 36000.76983 * T) % 360;
+  const M = 357.52911 + 35999.05029 * T;
+  const C = 1.914602 * Math.sin(M * RAD) + 0.019993 * Math.sin(2 * M * RAD);
+  const lambda = L + C - 0.00569;
+  const eps = 23.439 - 0.013 * T;
+  const decl = Math.asin(Math.sin(eps * RAD) * Math.sin(lambda * RAD));
+  const y = Math.tan((eps / 2) * RAD) ** 2;
+  const e = 0.016708634;
+  const eqTime = (4 / RAD) * (y * Math.sin(2 * L * RAD) - 2 * e * Math.sin(M * RAD)
+    + 4 * e * y * Math.sin(M * RAD) * Math.cos(2 * L * RAD)
+    - 0.5 * y * y * Math.sin(4 * L * RAD) - 1.25 * e * e * Math.sin(2 * M * RAD));
+  const utcMin = (ms % 864e5) / 6e4;
+  const hourAngle = ((utcMin + eqTime + 4 * lon) / 4 - 180);
+  const altitude = Math.asin(Math.sin(lat * RAD) * Math.sin(decl)
+    + Math.cos(lat * RAD) * Math.cos(decl) * Math.cos(hourAngle * RAD)) / RAD;
+  return { altitude, decl: decl / RAD, eqTime };
+}
+
+/** Sortida i posta del sol (ms) per a una data local. */
+export function sunTimes(date, lat, lon) {
+  const noonGuess = Date.parse(`${date}T12:00:00Z`) - lon * 4 * 6e4;
+  const { decl, eqTime } = sunPosition(noonGuess, lat, lon);
+  const cosH = (Math.cos(90.833 * RAD) - Math.sin(lat * RAD) * Math.sin(decl * RAD))
+    / (Math.cos(lat * RAD) * Math.cos(decl * RAD));
+  const half = (Math.acos(Math.max(-1, Math.min(1, cosH))) / RAD) * 4 * 6e4;
+  const noon = Date.parse(`${date}T00:00:00Z`) + (720 - 4 * lon - eqTime) * 6e4;
+  return { sunrise: noon - half, sunset: noon + half, length: (2 * half) / 6e4 };
+}
+
+/** Fase lunar: 0 = nova, 0,5 = plena. */
+export function moonPhase(ms) {
+  const days = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 864e5;
+  return (((days / 29.530588853) % 1) + 1) % 1;
+}
+export function moonName(p) {
+  return ['lluna nova', 'lluna creixent', 'quart creixent', 'gibosa creixent',
+    'lluna plena', 'gibosa minvant', 'quart minvant', 'lluna minvant'][Math.round(p * 8) % 8];
+}
+
+/** Radiació esperada amb cel serè (W/m²), model de Haurwitz. */
+export function clearSky(altitude) {
+  if (altitude <= 0) return 0;
+  const c = Math.sin(altitude * RAD);
+  return 1098 * c * Math.exp(-0.059 / c);
+}
+
+const satVapour = (t) => 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+export const vapourDeficit = (t, h) => (satVapour(t) * (1 - h / 100)) / 10; // kPa
+export const absHumidity = (t, h) => (216.7 * satVapour(t) * (h / 100)) / (273.15 + t); // g/m³
+export const soundSpeed = (t) => 331.3 * Math.sqrt(1 + t / 273.15) * 3.6; // km/h
+/** Punt d'ebullició de l'aigua amb la pressió reduïda al nivell del mar. */
+export function boilingPoint(seaLevelHpa, elevation) {
+  const p = seaLevelHpa * (1 - (0.0065 * elevation) / 288.15) ** 5.255;
+  return 1 / (1 / 373.15 - (8.314 * Math.log(p / 1013.25)) / 40660) - 273.15;
+}
+
+const WINDS = ['tramuntana', 'gregal', 'llevant', 'xaloc', 'migjorn', 'garbí', 'ponent', 'mestral'];
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const sector = (deg) => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+export const windName = (deg) => WINDS[sector(deg)];
+export const windPoint = (deg) => POINTS[sector(deg)];
+export function windForce(kmh) {
+  const steps = [[2, 'calma'], [12, 'brisa molt fluixa'], [20, 'brisa suau'], [29, 'vent moderat'],
+    [39, 'vent viu'], [50, 'vent fort'], [62, 'vent molt fort'], [Infinity, 'temporal']];
+  return steps.find(([max]) => kmh < max)[1];
+}
+
+/** Resum d'un dia a partir dels seus punts. */
+export function summarize(points) {
+  const col = (k) => points.map((p) => p[k]).filter(isNum);
+  const max = (k) => { const a = col(k); return a.length ? Math.max(...a) : null; };
+  const min = (k) => { const a = col(k); return a.length ? Math.min(...a) : null; };
+  const avg = (k) => { const a = col(k); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+  const at = (k, v) => points.find((p) => p[k] === v)?.m ?? null;
+  const tmax = max('temp'), tmin = min('temp');
+  // Energia solar: integra W/m² només entre punts seguits (forats de més de 30 min no compten).
+  let wh = 0, windRun = 0;
+  for (let i = 1; i < points.length; i++) {
+    const h = (points[i].m - points[i - 1].m) / 60;
+    if (h <= 0 || h > 0.5) continue;
+    if (isNum(points[i].solar)) wh += points[i].solar * h;
+    if (isNum(points[i].wind)) windRun += points[i].wind * h;
+  }
+  return {
+    tmax, tmin, tavg: avg('temp'), tmaxAt: at('temp', tmax), tminAt: at('temp', tmin),
+    hmax: max('hum'), hmin: min('hum'), wind: avg('wind'), gust: max('gust'),
+    pmax: max('press'), pmin: min('press'), rain: max('rain'), solarMax: max('solar'), uv: max('uv'),
+    solarKwh: col('solar').length ? wh / 1000 : null, windRun,
+  };
+}
+
+/** Punt més proper a un minut del dia, si és prou a prop. */
+export function nearest(points, minute, tolerance = 20) {
+  let best = null;
+  for (const p of points) {
+    if (Math.abs(p.m - minute) <= tolerance && (!best || Math.abs(p.m - minute) < Math.abs(best.m - minute))) best = p;
+  }
+  return best;
+}

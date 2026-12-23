@@ -1,0 +1,139 @@
+import { isNum, addDays, windPoint } from './meteo.js';
+import { article, num, deg, clock, clockMs, dayShort, weekday, capital, plural } from './format.js';
+import * as I from './insights.js';
+import { dayChart, tempHistory, rainHistory, bucket, spark, el, hideTip } from './charts.js';
+import { drawScene } from './scene.js';
+import { icon, weatherIcon } from './icons.js';
+
+const $ = (id) => document.getElementById(id);
+const REFRESH = 5 * 60 * 1000;
+const SERIES = [
+  { key: 'temp', name: 'Temperatura', unit: '°C' }, { key: 'hum', name: 'Humitat', unit: '%' }, { key: 'wind', name: 'Vent', unit: 'km/h', zero: true, min: 5 },
+  { key: 'press', name: 'Pressió', unit: 'hPa' }, { key: 'rain', name: 'Pluja', unit: 'mm', zero: true }, { key: 'solar', name: 'Sol', unit: 'W/m²', zero: true, min: 100 },
+];
+const RANGES = [[30, '30 dies'], [90, '90 dies'], [365, '1 any'], [Infinity, 'Tot']];
+let data, ctx, series = SERIES[0], range = 30;
+
+/** Crea un element amb text segur. */
+function h(tag, cls, ...kids) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  n.append(...kids.filter((k) => k !== null && k !== undefined));
+  return n;
+}
+const ico = (name) => { const t = document.createElement('template'); t.innerHTML = icon(name); return t.content.firstChild; };
+
+function hero() {
+  const { cur, sum, st } = ctx;
+  $('place').textContent = st.place;
+  $('demo').hidden = !data.demo;
+  $('updated').textContent = isNum(cur.epoch) ? `${ctx.stale ? 'Última lectura' : 'Actualitzat'} ${ctx.ageMin > 1440 ? article('el', dayShort(new Date(cur.epoch * 1000).toISOString().slice(0, 10))) : `a les ${clockMs(cur.epoch * 1000, st.tz)}`}` : 'Sense lectures';
+  $('temp').replaceChildren(num(cur.temp), h('sup', '', '°'));
+  $('headline').textContent = I.headline(ctx);
+  const bits = [];
+  if (isNum(cur.feels) && Math.abs(cur.feels - cur.temp) >= 1) bits.push(`Sensació de ${deg(cur.feels)}`);
+  if (isNum(sum.tmin)) bits.push(`Avui: mínima ${deg(sum.tmin)}, màxima ${deg(sum.tmax)}`);
+  $('range').textContent = bits.join('. ');
+  document.title = isNum(cur.temp) ? `${deg(cur.temp)} a ${st.place}` : `El temps a ${st.place}`;
+}
+
+function insights() {
+  const all = I.insights(ctx).slice(0, 7);
+  $('insights').replaceChildren(...(all.length ? all.map((x, i) => h('article', `ins ${x.tone}${i ? '' : ' top'}`, ico(x.icon), h('h3', '', x.title), h('p', '', x.text)))
+    : [h('p', 'empty', 'Tot tranquil: ara mateix no hi ha res destacable.')]));
+}
+
+function activities() {
+  const a = I.activities(ctx);
+  $('moment').hidden = !a.length;
+  $('activities').replaceChildren(...a.map((x) => h('li', '', ico(x.icon), h('strong', '', x.name), h('em', '', ['Ara no', 'Regular', 'Sí, endavant'][x.level]), h('span', '', x.why))));
+}
+
+function compass(dir) {
+  const s = el('svg', { class: 'compass', viewBox: '0 0 52 52', role: 'img', 'aria-label': `Vent del ${windPoint(dir)}` });
+  s.append(el('circle', { cx: 26, cy: 26, r: 22, fill: 'none', stroke: 'var(--line)', 'stroke-width': 3 }), el('path', { d: 'M26 36 20 12 26 16 32 12Z', fill: 'var(--today)', transform: `rotate(${dir} 26 26)` }));
+  return s;
+}
+function metrics() {
+  const { cur, today } = ctx, v = I.verdicts(ctx);
+  const card = (label, value, unit, verdict, key, zero, extra) => h('div', 'met', h('div', 'lab', h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(today, key, zero));
+  $('metrics').replaceChildren(
+    card('Humitat', num(cur.hum, 0), '%', v.hum, 'hum'),
+    card('Vent', num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
+    card('Pluja d’avui', num(cur.rain), 'mm', v.rain, 'rain', true),
+    card('Pressió', num(cur.press, 0), 'hPa', v.press, 'press'),
+    card('Índex UV', num(cur.uv, 0), '', isNum(cur.solar) ? `${v.uv}. Sol: ${num(cur.solar, 0)} W/m²` : v.uv, 'solar', true),
+    card('Punt de rosada', num(cur.dew), '°C', v.dew, 'dew'),
+  );
+}
+
+function pills(box, items, current, pick) {
+  box.replaceChildren(...items.map(([value, label]) => {
+    const b = h('button', '', label);
+    b.type = 'button'; b.setAttribute('aria-pressed', value === current);
+    b.onclick = () => { for (const o of box.children) o.setAttribute('aria-pressed', o === b); hideTip(); pick(value); };
+    return b;
+  }));
+}
+function day() { $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit; dayChart($('dayChart'), ctx.today, ctx.yesterday, series); }
+
+function forecast() {
+  const f = (ctx.forecast?.daily ?? []).filter((d) => d.d >= ctx.date && isNum(d.tmin) && isNum(d.tmax));
+  if (!f.length) { $('forecast').replaceChildren(h('li', 'empty', 'Ara mateix no hi ha previsió disponible.')); return; }
+  const lo = Math.min(...f.map((d) => d.tmin)), span = Math.max(...f.map((d) => d.tmax)) - lo || 1;
+  $('forecast').replaceChildren(...f.map((d) => {
+    const [ic, name] = weatherIcon(d.code);
+    const bar = h('i', ''); bar.style.left = `${((d.tmin - lo) / span) * 100}%`; bar.style.right = `${(1 - (d.tmax - lo) / span) * 100}%`;
+    const g = ico(ic); g.removeAttribute('aria-hidden'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', name);
+    return h('li', '', h('span', 'd', d.d === ctx.date ? 'Avui' : d.d === addDays(ctx.date, 1) ? 'Demà' : capital(weekday(d.d))), g,
+      h('span', 'r', d.rain >= 0.1 || d.prob >= 20 ? `${num(d.rain)} mm, ${num(d.prob, 0)}%` : ''), h('span', 'lo', deg(d.tmin, 0)), h('span', 'bar', bar), h('span', 'hi', deg(d.tmax, 0)));
+  }));
+}
+
+function history() {
+  const days = ctx.daily.filter((d) => range === Infinity || d.d >= addDays(ctx.date, -range));
+  const bars = bucket(days, ctx.normals, Math.max(30, Math.floor($('tempHist').clientWidth / 7)));
+  $('normKey').hidden = !ctx.normals;
+  tempHistory($('tempHist'), bars); rainHistory($('rainHist'), bars);
+  const wet = days.filter((d) => d.rain >= 1), total = days.reduce((s, d) => s + (d.rain ?? 0), 0);
+  const t = days.map((d) => d.tavg).filter(isNum);
+  $('histSummary').textContent = days.length ? `${plural(days.length, 'dia', 'dies')} amb una temperatura mitjana de ${t.length ? deg(t.reduce((a, b) => a + b, 0) / t.length) : '–'}. Ha plogut ${plural(wet.length, 'dia', 'dies')}, amb ${num(total)} mm en total.${bars.length < days.length ? ` Cada barra resumeix ${bars[0].size} dies.` : ''}` : 'L’historial apareixerà quan l’estació tingui dies complets.';
+  $('histRows').replaceChildren(...[...days].reverse().map((d) => h('tr', '', h('td', '', `${dayShort(d.d)} ${d.d.slice(0, 4)}`), h('td', '', deg(d.tmin)), h('td', '', deg(d.tmax)), h('td', '', `${num(d.rain)} mm`), h('td', '', `${num(d.gust, 0)} km/h`))));
+}
+
+function records() {
+  const r = I.records(ctx);
+  $('records').hidden = !r;
+  if (!r) return;
+  $('recSince').textContent = `Entre ${plural(r.count, 'dia mesurat', 'dies mesurats')}, des ${article('del', r.since)}.`;
+  $('recs').replaceChildren(...r.items.map((x) => h('div', '', h('dt', '', x.label), h('dd', '', h('b', '', x.value), x.date))));
+}
+const curios = () => $('curios').replaceChildren(...I.curiosities(ctx).map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
+
+function draw() { drawScene($('scene'), ctx); day(); history(); }
+function render() {
+  ctx = I.buildContext(data, data.demo ? data.generatedAt : Date.now());
+  hero(); insights(); activities(); metrics(); forecast(); records(); curios(); draw();
+}
+
+async function load() {
+  try {
+    const res = window.__DATA__ ? null : await fetch('data/weather.json', { cache: 'no-cache' });
+    if (res && !res.ok) throw new Error(`HTTP ${res.status}`);
+    data = window.__DATA__ ?? await res.json();
+  } catch (e) {
+    console.error(e);
+    // Amb dades ja carregades, la pàgina les manté i ho torna a provar més tard.
+    if (!data) { $('updated').textContent = 'Sense connexió'; $('headline').textContent = 'No s’han pogut carregar les dades. Torna-ho a provar d’aquí a uns minuts.'; }
+  }
+  if (data) render();
+}
+
+pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
+pills($('ranges'), RANGES, range, (r) => { range = r; if (ctx) history(); });
+let width = innerWidth, timer;
+addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
+addEventListener('scroll', hideTip, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+setInterval(() => { if (!document.hidden) load(); }, REFRESH);
+load();

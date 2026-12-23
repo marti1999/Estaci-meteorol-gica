@@ -1,0 +1,52 @@
+name: Actualitza la web
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *' # cada 15 minuts, fora de les hores en punt
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+        if: github.event_name == 'push'
+      - name: Descarrega les dades
+        run: node scripts/update.mjs
+        env:
+          WU_API_KEY: ${{ secrets.WU_API_KEY }}
+      - name: Desa l'historial si ha canviat
+        run: |
+          git add data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Actualitza l'historial diari"
+            git pull --rebase
+            git push
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

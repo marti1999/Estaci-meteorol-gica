@@ -1,0 +1,12 @@
+{
+  "name": "estacio-meteorologica",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "demo": "node scripts/update.mjs --demo",
+    "update": "node scripts/update.mjs",
+    "serve": "python3 -m http.server 8080 -d site",
+    "test": "node --test"
+  }
+}
