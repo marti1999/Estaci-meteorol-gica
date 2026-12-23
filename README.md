@@ -45,7 +45,8 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `site/js/insights.js` | Conclusions, consells, rècords i curiositats |
 | `site/js/period.js` | Dates triades: setmanes, mesos, hores i conclusions d'un període passat |
 | `site/js/meteo.js` | Càlculs de sol, lluna, vent i humitat |
-| `site/js/charts.js`, `scene.js` | Gràfics i paisatge de la capçalera |
+| `site/js/charts.js`, `scene.js` | Gràfics i paisatge animat de la capçalera. Per provar un cel: `?cel=pluja`, `nuvols`, `sol` o `nit` |
+| `site/js/menu.js` | Menú del mòbil i parallax |
 | `scripts/update.mjs` | Descàrrega de dades; `refresh.mjs` és la revisió setmanal i `demo.mjs`, les dades d'exemple |
 | `site/js/clean.js` | Correcció de lectures errònies |
 | `data/raw/` | Lectures originals, un fitxer per dia |

@@ -3,11 +3,12 @@ import { article, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday,
 import * as I from './insights.js';
 import * as P from './period.js';
 import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
-import { drawScene } from './scene.js';
+import { drawScene, previewSky } from './scene.js';
 import { mergeLive, fromCsv } from './readings.js';
 import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
 import * as In from './indoor.js';
+import { setupMenu } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH = 5 * 60 * 1000;
@@ -177,6 +178,7 @@ function modeUi() {
   $('metTitle').textContent = !on ? 'Ara mateix' : per.single ? 'Dia seleccionat' : 'Dates seleccionades';
   $('navNow').textContent = on ? 'Dades' : 'Ara';
   $('navDay').textContent = on ? 'Comparació' : 'Avui i ahir';
+  syncMenu();
   if (!on) return;
   $('pickName').textContent = capital(P.periodName(per));
   $('pickName').setAttribute('aria-label', `${P.periodName(per)}. Canvia les dates`);
@@ -501,7 +503,8 @@ $('inForm').addEventListener('submit', async (e) => {
   button.disabled = false;
 });
 
-function draw() { drawScene($('scene'), per ? P.sceneContext(per) : ctx); day(); history(); if (!per && inCtx?.cur && indoor) inChart(); }
+const cel = new URLSearchParams(location.search).get('cel');
+function draw() { drawScene($('scene'), previewSky(per ? P.sceneContext(per) : ctx, cel)); day(); history(); if (!per && inCtx?.cur && indoor) inChart(); }
 let paintRun = 0;
 /** Pinta tota la pàgina, en directe o amb les dates triades. */
 async function paint() {
@@ -583,6 +586,7 @@ $('pickForm').addEventListener('submit', (e) => {
   $('pick').close();
   setPeriod(p);
 });
+const syncMenu = setupMenu();
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
 addEventListener('scroll', hideTip, { passive: true });

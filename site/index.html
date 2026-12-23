@@ -16,7 +16,7 @@
 </head>
 <body>
 <header id="hero" class="hero">
-  <svg id="scene" class="scene" aria-hidden="true" preserveAspectRatio="none"></svg>
+  <div id="scene" class="scene" aria-hidden="true"></div>
   <div class="wrap hero-in">
     <div class="topline"><strong id="place">Lliçà de Vall</strong><span id="updated" role="status">Carregant…</span></div>
     <p id="demo" class="demo" hidden>Dades d’exemple: encara no són les de l’estació</p>
@@ -27,7 +27,7 @@
     </div>
   </div>
 </header>
-<div class="nav"><div class="wrap navrow"><nav class="scroll" aria-label="Seccions">
+<div class="nav" id="nav"><div class="wrap navrow"><button type="button" id="menuBtn" class="menubtn" aria-expanded="false" aria-controls="menu"><span data-icon="menu"></span><span id="menuNow" class="menunow">Seccions</span><span class="fletxa" data-icon="down"></span></button><nav id="menu" class="scroll" aria-label="Seccions">
   <a href="#conclusions">Conclusions</a><a href="#ara" id="navNow">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic" id="navDay">Avui i ahir</a><a href="#previsio" id="navFc">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a><a href="#muntatge">Com funciona</a>
 </nav><button type="button" id="pickOpen" class="pickbtn" aria-haspopup="dialog"><span data-icon="calendar"></span>Tria dates</button></div>
 <div id="picked" class="picked" role="region" aria-label="Dates triades" hidden><div class="wrap">

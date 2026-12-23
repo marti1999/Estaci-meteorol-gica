@@ -15,10 +15,25 @@ a{color:inherit;text-underline-offset:3px}
 .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 .hero{position:relative;color:#fff;background:#14406f;overflow:hidden}
-.scene{position:absolute;inset:0;width:100%;height:100%}
-.hero-in{position:relative;min-height:clamp(470px,66svh,620px);padding-block:max(18px,env(safe-area-inset-top)) 190px}
+.scene,.lay{position:absolute;inset:0}.scene svg,.scene i{position:absolute;display:block}
+/* Animacions del cel: només transform i opacity, que no obliguen a tornar a pintar res. */
+@media(prefers-reduced-motion:no-preference){
+ .halo{animation:batec 7s ease-in-out infinite alternate}.coto{animation:gronxa 24s ease-in-out infinite alternate}
+ .estrella{animation:pampallugues 4s ease-in-out infinite alternate}.gira{animation:gira 2s linear infinite}
+ .fugac{animation:fugac 24s linear infinite}.pluja .fons{animation:cau200 .62s linear infinite}.pluja .davant{animation:cau300 .52s linear infinite}
+ .gone .scene *{animation-play-state:paused!important}
+}
+.fugac{top:14%;left:62%;width:70px;height:2px;border-radius:2px;background:linear-gradient(90deg,#fff,#fff0);opacity:0}
+.pluja{position:absolute;inset:0 -30%}.pluja i{inset:-300px 0 0;opacity:.6}.pluja .fons{inset:-200px 0 0;opacity:.4}
+@keyframes batec{from{transform:scale(.94);opacity:.75}to{transform:scale(1.1)}}
+@keyframes gronxa{from{transform:translateX(-18px)}to{transform:translateX(26px)}}
+@keyframes pampallugues{from{opacity:.95}to{opacity:.25}}
+@keyframes gira{0%{transform:scaleX(1)}12.5%{transform:scaleX(.71)}25%{transform:scaleX(0)}37.5%{transform:scaleX(-.71)}50%{transform:scaleX(-1)}62.5%{transform:scaleX(-.71)}75%{transform:scaleX(0)}87.5%{transform:scaleX(.71)}100%{transform:scaleX(1)}}
+@keyframes fugac{0%,96%{transform:rotate(-28deg) translateX(60px);opacity:0}97%{opacity:.9}100%{transform:rotate(-28deg) translateX(-190px);opacity:0}}
+@keyframes cau200{to{transform:translateY(200px)}}@keyframes cau300{to{transform:translateY(300px)}}
+.hero-in{position:relative;text-shadow:0 1px 14px #0a173073;min-height:clamp(470px,66svh,620px);padding-block:max(18px,env(safe-area-inset-top)) 190px}
 .topline{display:flex;justify-content:space-between;gap:16px;font-size:15px}.topline strong{font-size:17px}
-.demo{display:inline-block;margin-top:14px;padding:5px 12px;border-radius:8px;background:#ffcb45;color:#13212e;font-size:14px;font-weight:600}
+.demo{text-shadow:none;display:inline-block;margin-top:14px;padding:5px 12px;border-radius:8px;background:#ffcb45;color:#13212e;font-size:14px;font-weight:600}
 .now{margin-top:clamp(18px,4vh,44px)}
 .temp{font-size:clamp(92px,17vw,168px);line-height:.95;font-weight:600;letter-spacing:-.045em;margin-left:-.04em}
 .temp sup{font-size:.42em;vertical-align:super;line-height:0;font-weight:500;letter-spacing:0}
@@ -26,6 +41,8 @@ a{color:inherit;text-underline-offset:3px}
 .range{margin-top:12px;font-size:16px}
 
 .nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+/* Sense això, enfocar un botó de la barra amb el teclat faria saltar la pàgina. */
+.nav :is(a,button){scroll-margin-top:-120px}
 .navrow{display:flex;align-items:center;gap:16px}.navrow .scroll{flex:1}
 .pickbtn{flex:none;display:inline-flex;align-items:center;gap:8px;font:600 15px/1 Figtree,system-ui,sans-serif;min-height:44px;margin-block:4px;padding:0 14px;border:0;border-radius:10px;background:var(--deep);color:#fff;cursor:pointer}.pickbtn span,.arrow span{display:contents}
 .picked{background:#ffcb45;color:#13212e}.picked .wrap{display:flex;align-items:center;gap:4px}
@@ -136,4 +153,31 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .navrow{gap:10px}.pickbtn{padding:0 11px}.picked .wrap{padding-inline:8px;gap:0}.picked button{font-size:15px;padding-inline:6px}.pickname{flex:1}.arrow{width:40px}
  .crumbs.open{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.crumbs.open>*{flex:none}.crumbs .whole{margin-left:8px}.more summary{grid-template-columns:16px minmax(0,1fr) 72px;gap:2px 10px;padding-block:9px}.more .sum{grid-column:2;grid-row:2;font-size:14px}.more .spark{grid-column:3;grid-row:1/3}
 }
+.menubtn{display:none}
+
+/* Mòbil: totes les seccions a la vista a dalt; en baixar, el menú puja i només en queda la barra de sota (js/menu.js). */
+@media(max-width:700px){
+ .hero-in{min-height:clamp(430px,60svh,560px)}
+ .nav{top:calc(var(--menu,0px)*-1);margin-top:-22px;border-radius:22px 22px 0 0;transition:top .28s cubic-bezier(.2,.8,.2,1)}
+ .nav.open{top:0}.nav.stuck{border-radius:0}.nav.stuck.open{box-shadow:0 14px 34px #0a173059}
+ .navrow{flex-wrap:wrap;gap:0}
+ .nav .scroll{order:-1;flex:1 0 100%;flex-wrap:wrap;gap:6px;overflow:visible;padding-block:16px 6px}
+ .nav a{flex:1 0 30%;display:grid;place-items:center;min-height:46px;padding:0 4px;border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.2;white-space:nowrap}
+ .stuck a[aria-current]{background:var(--deep);color:#fff}
+ .menubtn{display:flex;align-items:center;gap:10px;flex:0 1 1px;height:44px;padding:0;overflow:hidden;visibility:hidden;opacity:0;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer}
+ .stuck .menubtn{flex-grow:1;margin-right:8px;padding:0 14px;visibility:visible;opacity:1;transition:opacity .2s}
+ .menubtn>span{display:flex}.menubtn .menunow{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .fletxa{margin-left:auto}.fletxa .ic{width:16px;height:16px;color:var(--soft);transition:transform .28s}.open .fletxa .ic{transform:rotate(180deg)}
+ .pickbtn{flex:1 0 auto;justify-content:center}.stuck .pickbtn{flex-grow:0}
+ main{position:relative;z-index:1;background:var(--bg)}.foot{position:relative;z-index:1;background:var(--bg)}
+}
+/* El paisatge es queda quiet i la pàgina hi passa per sobre; --s són els píxels desplaçats. */
+@media(max-width:700px) and (prefers-reduced-motion:no-preference){
+ .hero{position:sticky;top:0;z-index:0;--s:0}.hero.gone{visibility:hidden}
+ .lay{will-change:transform;transform:translateY(calc(var(--s)*var(--v)*-1px))}
+ .astre{--v:-.12}.lluny{--v:.14}.mig{--v:.26}.prop{--v:.42}.camp{--v:.58}
+ .nuvol{transform:translate(calc(var(--s)*-.16px),calc(var(--s)*.05px))}.nuvol.lent{transform:translate(calc(var(--s)*.1px),calc(var(--s)*-.06px))}
+ .hero-in{transform:translateY(calc(var(--s)*-.4px));opacity:calc(1 - var(--s)/340)}
+}
+@media(prefers-reduced-motion:reduce){.nav,.fletxa .ic,.stuck .menubtn{transition:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
