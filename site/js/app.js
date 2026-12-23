@@ -121,7 +121,7 @@ function corrections() {
   $('fixRows').replaceChildren(...list.slice(0, 300).map((e) => {
     const [name, unit] = KINDS[e.k];
     const val = (v) => (isNum(v) ? `${num(v)} ${unit}`.trim() : 'Descartat');
-    return h('tr', '', h('td', '', `${dayShort(e.d)} ${e.d.slice(0, 4)}, ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix)));
+    return h('tr', '', h('td', '', `${e.d.split('-').reverse().join('/')} ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix)));
   }));
   const recent = list.filter((e) => e.d >= addDays(ctx.date, -1)).length;
   $('fixToday').hidden = !recent;
