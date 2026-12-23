@@ -104,6 +104,7 @@ Si canvia l'adreça de la web, cal actualitzar `ALLOWED_ORIGIN` a `interior/work
 - Cada secció ha de tenir sentit en directe i amb «Tria dates», o amagar-se (`per` a `site/js/app.js`).
 - `site/js/readings.js`, `clean.js`, `meteo.js` i `forecast.js` s'executen a GitHub i també al navegador.
 - La tasca fa commits a `main`: fes `git pull --rebase` abans de pujar res.
+- En publicar, `scripts/stamp.mjs` posa una versió a les adreces del CSS i del JavaScript, perquè el navegador no barregi fitxers nous amb d'altres de desats. Els scripts de `site/js/` s'han d'importar amb `from './nom.js'`.
 - El fons de la capçalera és el temps real. Les animacions han de ser només CSS amb `transform` i `opacity`, sense vídeo ni bucles de JavaScript, i s'aturen quan no es veuen. Prova-les amb `?cel=pluja`, `nuvols`, `sol` o `nit`.
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.

@@ -586,7 +586,9 @@ $('pickForm').addEventListener('submit', (e) => {
   $('pick').close();
   setPeriod(p);
 });
-const syncMenu = setupMenu();
+// Si el menú falla, les dades s'han de veure igualment.
+let syncMenu = () => {};
+try { syncMenu = setupMenu(); } catch (e) { console.error(e); }
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
 addEventListener('scroll', hideTip, { passive: true });
