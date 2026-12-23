@@ -80,10 +80,11 @@
     <div class="head"><h2>Historial</h2><div class="pills" id="ranges" role="group" aria-label="Període"></div></div>
     <div id="crumbs" class="crumbs" role="group" aria-label="Ampliació"></div>
     <p id="histSummary" class="lead" aria-live="polite"></p>
-    <h3>Temperatura mínima i màxima, °C</h3>
-    <p class="legend"><span><i class="k box"></i>De mínima a màxima</span><span id="normKey"><i class="k norm"></i>Normal 1991–2020</span></p>
+    <h3 data-info="temp">Temperatura mínima i màxima, °C</h3>
+    <p class="legend"><span><i class="k box"></i>De mínima a màxima</span><span><i class="k wick"></i>Sensació tèrmica, si és més extrema</span><span id="normKey"><i class="k norm"></i>Normal 1991–2020</span></p>
     <svg id="tempHist" class="chart" tabindex="0" role="img"></svg>
-    <h3>Pluja, mm</h3>
+    <h3 data-info="rain">Pluja i intensitat</h3>
+    <p class="legend"><span><i class="k box" style="background:var(--rain)"></i>Pluja, mm</span><span><i class="k point" style="background:var(--today)"></i>Intensitat màxima, mm/h (eix dret)</span></p>
     <svg id="rainHist" class="chart short" tabindex="0" role="img"></svg>
     <h3>Més dades</h3>
     <div id="histMore" class="more"></div>

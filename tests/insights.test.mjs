@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sunTimes, summarize, boilingPoint, windName, localParts, addDays } from '../site/js/meteo.js';
 import * as I from '../site/js/insights.js';
-import { niceTicks } from '../site/js/charts.js';
+import { niceTicks, alignedTicks } from '../site/js/charts.js';
 import { demoData } from '../scripts/demo.mjs';
 import { createClient } from '../scripts/wu.mjs';
 import { discover, allowance } from '../scripts/update.mjs';
@@ -126,6 +126,7 @@ test('CSV d’anada i tornada', () => { const s = series({ 3: { gust: null } }, 
 test('normals i eixos', () => {
   const rows = []; for (let d = '2011-01-01'; d <= '2014-12-31'; d = addDays(d, 1)) rows.push({ d, tmax: 20, tmin: 10 });
   const n = computeNormals(rows); assert.equal(Object.keys(n.days).length, 366); assert.deepEqual(n.days['02-29'], { tmax: 20, tmin: 10 });
+  for (const [lo, hi, n] of [[0, 43.2, 4], [-7, 26, 5], [12.1, 12.2, 5], [0, 3, 7], [5, 5, 4]]) { const a = alignedTicks(lo, hi, n); assert.equal(a.length, n); assert.ok(a[0] <= lo && a.at(-1) >= hi, `${a}`); }
   const t = niceTicks(-3.2, 14.9); assert.ok(t[0] <= -3.2 && t.at(-1) >= 14.9);
 });
 

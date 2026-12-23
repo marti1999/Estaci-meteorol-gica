@@ -2,7 +2,7 @@ import { isNum, addDays, windPoint, windName, daysBetween } from './meteo.js';
 import { article, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday, capital, plural } from './format.js';
 import * as I from './insights.js';
 import * as P from './period.js';
-import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, hideTip } from './charts.js';
+import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
 import { mergeLive, fromCsv } from './readings.js';
 import { fetchForecast } from './forecast.js';
@@ -260,22 +260,48 @@ const allRoses = (bars) => bars.map((b) => b.rose).filter(Boolean).reduce((a, q)
 const fromTo = (bars, lo, hi, unit) => { const a = bars.map((b) => b[lo]).filter(isNum), b = maxOf(bars, hi); return a.length ? `De ${num(Math.min(...a), 0)} a ${num(b, 0)}${unit}` : 'Sense lectures'; };
 const top = (bars, k, unit) => { const v = maxOf(bars, k); return isNum(v) ? `Màxim: ${num(v, 0)}${unit}` : 'Sense lectures'; };
 const MORE = [
-  { name: 'Sensació tèrmica, °C', color: 'var(--today)', line: (b) => b.feel, sum: (l) => fromTo(l, 'fmin', 'fmax', '°'), keys: ['De mínima a màxima, comptant vent i humitat'], draw: rangeHistory, lo: 'fmin', hi: 'fmax', avg: 'feel', unit: '°' },
-  { name: 'Humitat, %', color: 'var(--rain)', line: (b) => b.hum, sum: (l) => fromTo(l, 'hmin', 'hmax', ' %'), keys: ['De mínima a màxima'], draw: rangeHistory, lo: 'hmin', hi: 'hmax', avg: 'hum', unit: ' %', dig: 0, max: 100 },
-  { name: 'Punt de rosada, °C', color: 'var(--good)', line: (b) => b.dew, sum: (l) => fromTo(l, 'dmin', 'dmax', '°'), keys: ['De mínim a màxim'], draw: rangeHistory, lo: 'dmin', hi: 'dmax', avg: 'dew', unit: '°' },
-  { name: 'Intensitat de la pluja, mm/h', color: 'var(--rain)', zero: true, line: (b) => b.rate, sum: (l) => (maxOf(l, 'rate') === 0 ? 'Sense pluja' : top(l, 'rate', ' mm/h')), keys: ['Ritme màxim'], draw: columnHistory, key: 'rate', min: 5, text: (d) => `Ritme màxim: ${num(d.rate)} mm/h` },
-  { name: 'Vent i ratxes, km/h', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? `Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : 'Sense lectures'), keys: ['Vent mitjà', 'Ratxa màxima'], draw: columnHistory, key: 'wind', back: 'gust', min: 10, text: (d) => `Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
-  { name: 'Direcció del vent', color: 'var(--air)', line: (b) => P.mainWind(b.rose)?.i ?? null, sum: (l) => windText(allRoses(l)), keys: ['Com més intens, més vent d’aquella direcció'], draw: roseHistory, text: (d) => windText(d.rose) },
-  { name: 'Pressió, hPa', color: 'var(--press)', line: (b) => b.press, sum: (l) => fromTo(l, 'pmin', 'pmax', ' hPa'), keys: ['De mínima a màxima'], draw: rangeHistory, lo: 'pmin', hi: 'pmax', avg: 'press', unit: ' hPa' },
-  { name: 'Radiació solar, W/m²', color: 'var(--ray)', zero: true, line: (b) => b.solar, sum: (l) => top(l, 'solar', ' W/m²'), keys: ['Valor màxim'], draw: columnHistory, key: 'solar', min: 100, dig: 0, text: (d) => `Màxim: ${num(d.solar, 0)} W/m²` },
-  { name: 'Energia solar, kWh/m²', color: 'var(--ray)', zero: true, line: (b) => b.kwh, sum: (l) => { const v = l.map((b) => b.kwh).filter(isNum); return v.length ? `Total: ${num(v.reduce((a, b) => a + b, 0))} kWh/m²` : 'Sense lectures'; }, keys: ['Total rebut'], draw: columnHistory, key: 'kwh', min: 0.5, text: (d) => `Total: ${num(d.kwh, 2)} kWh/m²` },
-  { name: 'Índex UV', color: 'var(--ray)', zero: true, line: (b) => b.uv, sum: (l) => top(l, 'uv', ''), keys: ['Valor màxim'], draw: columnHistory, key: 'uv', min: 3, dig: 0, text: (d) => `Màxim: ${num(d.uv, 0)}` },
+  { name: 'Humitat i punt de rosada', info: 'hum', color: 'var(--rain)', line: (b) => b.hum, sum: (l) => `${fromTo(l, 'hmin', 'hmax', ' %')}. Rosada: ${fromTo(l, 'dmin', 'dmax', '°').toLowerCase()}`,
+    keys: [['box', 'Humitat, de mínima a màxima, %'], ['', 'Punt de rosada mitjà, °C (eix dret)', 'var(--good)']], draw: rangeHistory, lo: 'hmin', hi: 'hmax', avg: 'hum', unit: ' %', dig: 0, max: 100,
+    second: { key: 'dew', line: true, color: 'var(--good)' }, more: (d) => (isNum(d.dew) ? `\nPunt de rosada: ${deg(d.dew)}` : '') },
+  { name: 'Vent i ratxes, km/h', info: 'wind', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? `Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : 'Sense lectures'), keys: [['box', 'Vent mitjà'], ['box pale', 'Ratxa màxima']], draw: columnHistory, key: 'wind', back: 'gust', min: 10, text: (d) => `Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
+  { name: 'Direcció del vent', info: 'dir', color: 'var(--air)', line: (b) => P.mainWind(b.rose)?.i ?? null, sum: (l) => windText(allRoses(l)), keys: [['box', 'Com més intens, més vent d’aquella direcció']], draw: roseHistory, text: (d) => windText(d.rose) },
+  { name: 'Pressió, hPa', info: 'press', color: 'var(--press)', line: (b) => b.press, sum: (l) => fromTo(l, 'pmin', 'pmax', ' hPa'), keys: [['box', 'De mínima a màxima']], draw: rangeHistory, lo: 'pmin', hi: 'pmax', avg: 'press', unit: ' hPa' },
+  { name: 'Radiació solar i índex UV', info: 'solar', color: 'var(--ray)', zero: true, line: (b) => b.solar, sum: (l) => `${top(l, 'solar', ' W/m²')}${isNum(maxOf(l, 'uv')) ? `. UV: ${num(maxOf(l, 'uv'), 0)}` : ''}`, keys: [['box', 'Radiació màxima, W/m²'], ['point', 'Índex UV màxim (eix dret)', 'var(--press)']], draw: columnHistory, key: 'solar', min: 100, dig: 0,
+    second: { key: 'uv', when: (d) => d.uv > 0, min: 3, color: 'var(--press)' }, text: (d) => `Radiació: ${num(d.solar, 0)} W/m²\nÍndex UV: ${num(d.uv, 0)}` },
+  { name: 'Energia solar, kWh/m²', info: 'kwh', color: 'var(--ray)', zero: true, line: (b) => b.kwh, sum: (l) => { const v = l.map((b) => b.kwh).filter(isNum); return v.length ? `Total: ${num(v.reduce((a, b) => a + b, 0))} kWh/m²` : 'Sense lectures'; }, keys: [['box', 'Total rebut']], draw: columnHistory, key: 'kwh', min: 0.5, text: (d) => `Total: ${num(d.kwh, 2)} kWh/m²` },
 ];
+const INFO = {
+  temp: 'Cada barra va de la temperatura mínima a la màxima.\n\nLa sensació tèrmica és la temperatura que nota el cos: el vent la fa baixar quan fa fred, i la humitat la fa pujar quan fa calor. Només es dibuixa quan surt de la barra.\n\nLa franja grisa és el que és habitual en aquestes dates.',
+  rain: '1 mm de pluja és 1 litre d’aigua per metre quadrat.\n\nLa intensitat és el ritme amb què queia en el moment més fort. Fins a 2 mm/h la pluja és feble, i a partir de 15, forta.',
+  hum: 'La humitat diu com de ple de vapor està l’aire: al 100 % ja no n’hi cap més.\n\nEl punt de rosada és la temperatura a què aquest vapor es tornaria aigua. Serveix per saber si fa xafogor: per sota de 10° l’aire és sec, i per sobre de 16° ja es nota carregat.',
+  wind: 'El vent mitjà és la velocitat de tota l’estona, també quan no en feia. La ratxa és el cop de vent més fort, que dura pocs segons.',
+  dir: 'És la direcció d’on ve el vent, no cap on va. Cada columna reparteix el vent d’aquella estona entre les vuit direccions.',
+  press: 'És el pes de l’aire que tenim a sobre, ajustat al nivell del mar. Alta i estable sol voler dir bon temps. Si baixa de pressa, sol venir vent o pluja.',
+  solar: 'La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.',
+  kwh: 'És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar.',
+};
+/** Botó amb l'explicació d'una mesura: s'obre passant-hi el ratolí, tocant-lo o amb el teclat. `area` és on també val el ratolí. */
+function infoButton(key, name, area) {
+  const b = h('button', 'info', ico('info'));
+  b.type = 'button'; b.setAttribute('aria-label', `${name}: ${INFO[key].replaceAll('\n\n', ' ')}`);
+  const open = () => { const q = b.getBoundingClientRect(); showTip(INFO[key], q.left + q.width / 2, q.top + 8, true); };
+  area.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(); });
+  area.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
+  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); open(); }; // dins d'una fila, no la plega ni la desplega
+  b.onfocus = () => { if (b.matches(':focus-visible')) open(); };
+  b.onblur = hideTip;
+  b.onkeydown = (e) => { if (e.key === 'Escape') hideTip(); };
+  return b;
+}
+for (const n of document.querySelectorAll('[data-info]')) n.append(infoButton(n.dataset.info, n.textContent, n));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.info, .chart')) hideTip(); });
 let shown = null; // les barres que es veuen ara a l'historial
 for (const o of MORE) {
   const svg = el('svg', { class: 'chart', tabindex: 0, role: 'img' });
-  const sum = h('span', 'sum'), key = h('p', 'legend', ...o.keys.map((k, i) => { const c = h('i', i ? 'k box pale' : 'k box'); c.style.background = o.color; return h('span', '', c, k); }));
-  const box = h('details', '', h('summary', '', ico('next'), h('b', '', o.name), sum, h('span', 'mini')), key, svg);
+  const sum = h('span', 'sum'), key = h('p', 'legend', ...o.keys.map(([mark, text, color]) => { const c = h('i', `k ${mark}`); c.style.background = color ?? o.color; return h('span', '', c, text); }));
+  const title = h('b', '', o.name);
+  title.append(infoButton(o.info, o.name, title));
+  const box = h('details', '', h('summary', '', ico('next'), title, sum, h('span', 'mini')), key, svg);
   o.paint = () => { if (box.open && shown) o.draw(svg, shown.bars, o, shown.pick); };
   o.refresh = () => {
     const n = shown.bars.length, step = 1440 / Math.max(1, n - 1);
@@ -310,8 +336,8 @@ async function history() {
     zoom = [...zoom, bars[i]]; hideTip(); history();
   } : null;
   $('normKey').hidden = !ctx.normals || unit === 'hour';
-  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, unit: '°', color: 'var(--today)', name: 'Temperatura mínima i màxima' }, pick);
-  columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: 'Pluja', text: (d) => `${num(d.rain)} mm` }, pick);
+  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, unit: '°', color: 'var(--today)', name: 'Temperatura mínima i màxima' }, pick);
+  columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: 'Pluja i intensitat', second: { key: 'rate', when: (d) => d.rain > 0 && d.rate > 0, min: 2, color: 'var(--today)' }, text: (d) => `${num(d.rain)} mm${d.rain > 0 && d.rate > 0 ? `\nIntensitat màxima: ${num(d.rate)} mm/h` : ''}` }, pick);
   shown = { bars, pick }; moreCharts();
 
   const rest = (d) => [`${num(d.hum, 0)} %`, deg(d.dew), `${num(d.wind)} km/h`, `${num(d.gust, 0)} km/h`, d.rose ? windPoint(P.mainWind(d.rose).i * 45) : '–', `${num(d.press, 0)} hPa`, `${num(d.solar, 0)} W/m²`, num(d.uv, 0)];

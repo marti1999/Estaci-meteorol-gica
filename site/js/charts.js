@@ -9,12 +9,14 @@ export function el(name, attrs = {}, text) {
   return n;
 }
 const tip = () => document.getElementById('tip');
-function showTip(text, x, y) {
+export function showTip(text, x, y, wide = false) {
   const t = tip();
+  t.classList.toggle('wide', wide);
   t.textContent = text; t.hidden = false;
   const r = t.getBoundingClientRect();
   t.style.left = `${Math.max(8, Math.min(innerWidth - r.width - 8, x - r.width / 2))}px`;
-  t.style.top = `${Math.max(8, y - r.height - 14)}px`;
+  // Les explicacions, si no caben a sobre, van a sota.
+  t.style.top = `${wide && y - r.height - 14 < 8 ? y + 40 : Math.max(8, y - r.height - 14)}px`;
 }
 export const hideTip = () => { tip().hidden = true; };
 
@@ -24,6 +26,16 @@ export function niceTicks(lo, hi, count = 4) {
   const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => s >= raw * 0.999);
   const a = Math.floor(lo / step + 1e-9), b = Math.ceil(hi / step - 1e-9);
   return Array.from({ length: b - a + 1 }, (_, i) => +((a + i) * step).toFixed(6));
+}
+
+/** Marques per a un segon eix, amb tants passos com el primer perquè comparteixin les línies. */
+export function alignedTicks(lo, hi, n) {
+  for (let mag = 10 ** Math.floor(Math.log10((hi - lo) / (n - 1) || 1)); ; mag *= 10) {
+    for (const s of [1, 2, 2.5, 5]) {
+      const a = Math.floor(lo / (s * mag) + 1e-9);
+      if ((a + n - 1) * s * mag >= hi - 1e-9) return Array.from({ length: n }, (_, i) => +((a + i) * s * mag).toFixed(6));
+    }
+  }
 }
 
 const path = (pts, x, y, gap) => {
@@ -143,14 +155,26 @@ function xLabels(svg, bars, x, H, W) {
 }
 
 /** Escala, eixos i amplada de barra comuns a tots els gràfics de l'historial. */
+const RIGHT = 36; // lloc per al segon eix; el tenen tots, perquè les dates quedin alineades
 function frame(svg, bars, ticks, T, max) {
   const W = svg.clientWidth, H = svg.clientHeight, L = 44, b = 26;
-  const slot = (W - L - 6) / bars.length;
+  const slot = (W - L - RIGHT) / bars.length;
   const x = (i) => L + slot * (i + 0.5);
   const y = (v) => T + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - T - b);
-  axis(svg, ticks, y, W, L, ticks[1] - ticks[0] < 0.5 ? 2 : 1);
+  axis(svg, ticks, y, W - RIGHT + 6, L, ticks[1] - ticks[0] < 0.5 ? 2 : 1);
   xLabels(svg, bars, x, H, W);
   return { W, H, L, slot, x, y, w: Math.max(1.5, Math.min(max, slot > 14 ? slot * (max > 30 ? 0.7 : 0.6) : slot - 2)) };
+}
+/** Segona mesura, sobre un eix a la dreta: `line` la uneix amb una línia i, si no, són punts solts. */
+function second(svg, bars, f, ticks, o) {
+  const show = (d) => isNum(d[o.key]) && (!o.when || o.when(d));
+  const v = bars.filter(show).map((d) => d[o.key]);
+  if (!v.length) return;
+  const T = alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
+  const y = (q) => f.y(ticks[0] + ((q - T[0]) / (T.at(-1) - T[0])) * (ticks.at(-1) - ticks[0]));
+  for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
+  if (o.line) svg.append(el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: 'var(--bg)', 'stroke-width': 5, 'stroke-linejoin': 'round' }), el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: o.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  if (!o.line || bars.length <= 31) bars.forEach((d, i) => { if (show(d)) svg.append(el('circle', { cx: f.x(i), cy: y(d[o.key]), r: f.slot < 8 ? 3 : 4.5, fill: o.color, stroke: 'var(--bg)', 'stroke-width': 1.5 })); });
 }
 const dim = (nodes) => (k) => nodes.forEach((r, i) => r?.setAttribute('opacity', k === null || k === i ? 1 : 0.45));
 const about = (svg, name) => svg.setAttribute('aria-label', `${name}. Fes servir les fletxes per recórrer-lo.`);
@@ -159,10 +183,12 @@ const about = (svg, name) => svg.setAttribute('aria-label', `${name}. Fes servir
 export function rangeHistory(svg, bars, o, pick) {
   clear(svg);
   const has = (d) => isNum(d[o.hi]) && isNum(d[o.lo]);
-  const vals = bars.flatMap((d) => [d[o.hi], d[o.lo], ...(o.band ? [d.nmax, d.nmin] : [])]).filter(isNum);
+  // Bigotis: fins on arriba una altra mesura quan surt de la barra (la sensació tèrmica).
+  const over = (d) => (o.wick && has(d) && d[o.wick.hi] - d[o.hi] >= 0.5 ? d[o.wick.hi] : null), under = (d) => (o.wick && has(d) && isNum(d[o.wick.lo]) && d[o.lo] - d[o.wick.lo] >= 0.5 ? d[o.wick.lo] : null);
+  const vals = bars.flatMap((d) => [d[o.hi], d[o.lo], over(d), under(d), ...(o.band ? [d.nmax, d.nmin] : [])]).filter(isNum);
   if (!bars.some(has) || !svg.clientWidth) { empty(svg); return; }
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals)).filter((t) => t <= (o.max ?? Infinity));
-  const { x, y, w } = frame(svg, bars, ticks, 12, 26);
+  const f = frame(svg, bars, ticks, 12, 26), { x, y, w } = f;
   const n = o.band ? bars.map((d, i) => [i, d]).filter(([, d]) => isNum(d.nmax)) : [];
   if (n.length > 1) {
     const top = n.map(([i, d]) => `${x(i)} ${y(d.nmax)}`), bot = n.map(([i, d]) => `${x(i)} ${y(d.nmin)}`).reverse();
@@ -171,14 +197,19 @@ export function rangeHistory(svg, bars, o, pick) {
   const nodes = bars.map((d, i) => {
     if (!has(d)) return null;
     const r = el('rect', { x: x(i) - w / 2, y: y(d[o.hi]), width: w, height: Math.max(2, y(d[o.lo]) - y(d[o.hi])), rx: Math.min(4, w / 2), fill: o.color });
-    svg.append(r); return r;
+    const g = el('g');
+    g.append(r);
+    const cap = Math.min(5, w / 2);
+    for (const [a, b] of [[d[o.hi], over(d)], [d[o.lo], under(d)]]) if (isNum(b)) g.append(el('path', { d: `M${x(i)} ${y(a)}V${y(b)}M${x(i) - cap} ${y(b)}h${cap * 2}`, stroke: 'var(--ink)', 'stroke-width': f.slot < 8 ? 1.2 : 2, 'stroke-linecap': 'round' }));
+    svg.append(g); return g;
   });
+  if (o.second) second(svg, bars, f, ticks, o.second);
   about(svg, o.name);
   const v = (q) => `${num(q, o.dig ?? 1)}${o.unit}`;
   interact(svg, bars.length, x, (i) => {
     const d = bars[i];
     if (!has(d)) return `${d.name}\nSense lectures`;
-    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
+    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${isNum(over(d)) || isNum(under(d)) ? `\nSensació: ${[isNum(over(d)) ? `fins a ${v(over(d))}` : '', isNum(under(d)) ? `mínima de ${v(under(d))}` : ''].filter(Boolean).join(', ')}` : ''}${o.more?.(d) ?? ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
   }, dim(nodes), pick);
 }
 
@@ -190,7 +221,7 @@ export function columnHistory(svg, bars, o, pick) {
   if (!front.length || !svg.clientWidth) { empty(svg); return; }
   const max = Math.max(...bars.map((d) => d[tallKey]).filter(isNum), 0);
   const ticks = niceTicks(0, Math.max(o.min, ...vals), 3);
-  const { W, L, x, y, w } = frame(svg, bars, ticks, 20, 34);
+  const f = frame(svg, bars, ticks, 20, 34), { W, L, x, y, w } = f;
   const column = (i, v, opacity) => {
     const h = Math.max(1.5, y(0) - y(v)), r = Math.min(4, w / 2, h);
     return el('path', { d: `M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}Z`, fill: o.color, 'fill-opacity': opacity });
@@ -202,7 +233,8 @@ export function columnHistory(svg, bars, o, pick) {
     if (!g.childNodes.length) return null;
     svg.append(g); return g;
   });
-  if (max > 0) {
+  if (o.second) second(svg, bars, f, ticks, o.second);
+  if (max > 0 && !o.second) {
     const i = bars.findIndex((d) => d[tallKey] === max);
     svg.append(el('text', { x: Math.max(L + 24, Math.min(W - 28, x(i))), y: y(max) - 6, 'text-anchor': 'middle', style: 'fill:var(--ink);font-weight:600' }, num(max, o.dig ?? 1)));
   }
@@ -218,9 +250,9 @@ export function roseHistory(svg, bars, o, pick) {
   clear(svg);
   const W = svg.clientWidth, H = svg.clientHeight, L = 44, T = 6, b = 26;
   if (!bars.some((d) => d.rose) || !W) { empty(svg); return; }
-  const slot = (W - L - 6) / bars.length, row = (H - T - b) / 8;
+  const slot = (W - L - RIGHT) / bars.length, row = (H - T - b) / 8;
   const x = (i) => L + slot * (i + 0.5);
-  for (let r = 0; r < 8; r++) svg.append(el('text', { x: L - 8, y: T + row * (r + 0.5) + 4, 'text-anchor': 'end' }, windPoint(r * 45)), el('line', { x1: L, x2: W, y1: T + row * (r + 1), y2: T + row * (r + 1), class: 'grid' }));
+  for (let r = 0; r < 8; r++) svg.append(el('text', { x: L - 8, y: T + row * (r + 0.5) + 4, 'text-anchor': 'end' }, windPoint(r * 45)), el('line', { x1: L, x2: W - RIGHT + 6, y1: T + row * (r + 1), y2: T + row * (r + 1), class: 'grid' }));
   const w = Math.max(1.5, slot > 6 ? slot - 2 : slot - 0.5);
   const nodes = bars.map((d, i) => {
     if (!d.rose) return null;

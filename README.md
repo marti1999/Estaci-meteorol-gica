@@ -13,7 +13,7 @@ El ritme el marca `.github/workflows/rellotge.yml`, perquè l'horari propi de Gi
 
 ## Mirar dates concretes
 
-**Tria dates** canvia tota la pàgina a un dia o a un període, i l'adreça ho recorda (`?des=2026-08-12&fins=2026-08-25`). A l'historial, clicar una barra l'obre en intervals més petits: mes → dies → hores, o setmana → dies → hores. Les setmanes van de dilluns a diumenge. A «Més dades» hi ha la resta de mesures, plegades, i també les que es calculen: sensació tèrmica, direcció dominant del vent i energia solar.
+**Tria dates** canvia tota la pàgina a un dia o a un període, i l'adreça ho recorda (`?des=2026-08-12&fins=2026-08-25`). A l'historial, clicar una barra l'obre en intervals més petits: mes → dies → hores, o setmana → dies → hores. Les setmanes van de dilluns a diumenge. A «Més dades» hi ha la resta de mesures, plegades, i també les que es calculen, com la direcció dominant del vent i l'energia solar.
 
 ## Posada en marxa
 
