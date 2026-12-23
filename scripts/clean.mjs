@@ -162,6 +162,8 @@ export function cleanPoints(points) {
     for (const p of day) {
       if (!fixed.has(p)) continue;
       if (bad.has(p)) { log.push({ d: p.d, m: p.m, k: 'rain', raw: p.rain, fix: fixed.get(p) }); p.rate = null; }
+      // El ritme de pluja (mm/h) s'arrossega uns minuts després del salt fals.
+      else if ([...bad].some((q) => p.m > q.m && p.m - q.m <= 20)) p.rate = null;
     }
     for (const [p, v] of fixed) p.rain = v;
     a = b;

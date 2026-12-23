@@ -98,6 +98,10 @@ test('paquet corrupte de nit: pluja, sol i UV alhora', () => {
   const r = cleanPoints(series(bad)); const d = toDays(r.points)[0];
   assert.deepEqual([d.rain, d.solar, d.uv], [0, 0, 0]); assert.deepEqual(r.log.map((e) => e.k).sort(), ['rain', 'solar', 'uv']);
 });
+test('el ritme de pluja fals no es veu a la lectura actual', () => {
+  const r = cleanPoints(series(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [i + 55, { rain: 57.4, rate: 346.7 }]))));
+  assert.ok(r.points.every((p) => !(p.rate > 0) && p.rain === 0));
+});
 test('sensor encallat en el mateix valor', () => {
   const stuck = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 20, { wind: 0, gust: 102.2, hum: i === 0 ? 33 : i === 6 ? 10 : 1 }]));
   const r = cleanPoints(series(stuck)); const d = toDays(r.points)[0];
