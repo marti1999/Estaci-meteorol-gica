@@ -47,14 +47,14 @@ jobs:
         run: node scripts/update.mjs
         env:
           WU_API_KEY: ${{ secrets.WU_API_KEY }}
-      - name: Desa l'historial si ha canviat
+      - name: Desa les lectures noves
         if: steps.pages.outputs.ready == 'true'
         run: |
           git add data
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Actualitza l'historial diari"
+            git commit -m "Afegeix lectures de l'estació"
             git pull --rebase
             git push
           fi

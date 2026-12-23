@@ -100,7 +100,9 @@ export function summarize(points) {
   const min = (k) => { const a = col(k); return a.length ? Math.min(...a) : null; };
   const avg = (k) => { const a = col(k); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
   const at = (k, v) => points.find((p) => p[k] === v)?.m ?? null;
-  const tmax = max('temp'), tmin = min('temp');
+  // Cada punt resumeix 5 minuts: la màxima i la mínima de l'interval manen sobre la mitjana.
+  const hiKey = col('thi').length ? 'thi' : 'temp', loKey = col('tlo').length ? 'tlo' : 'temp';
+  const tmax = max(hiKey), tmin = min(loKey);
   // Energia solar: integra W/m² només entre punts seguits (forats de més de 30 min no compten).
   let wh = 0, windRun = 0;
   for (let i = 1; i < points.length; i++) {
@@ -110,7 +112,7 @@ export function summarize(points) {
     if (isNum(points[i].wind)) windRun += points[i].wind * h;
   }
   return {
-    tmax, tmin, tavg: avg('temp'), tmaxAt: at('temp', tmax), tminAt: at('temp', tmin),
+    tmax, tmin, tavg: avg('temp'), tmaxAt: at(hiKey, tmax), tminAt: at(loKey, tmin),
     hmax: max('hum'), hmin: min('hum'), wind: avg('wind'), gust: max('gust'),
     pmax: max('press'), pmin: min('press'), rain: max('rain'), solarMax: max('solar'), uv: max('uv'),
     solarKwh: col('solar').length ? wh / 1000 : null, windRun,

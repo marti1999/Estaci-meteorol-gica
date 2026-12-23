@@ -108,12 +108,31 @@ function records() {
   $('recSince').textContent = `Entre ${plural(r.count, 'dia mesurat', 'dies mesurats')}, des ${article('del', r.since)}.`;
   $('recs').replaceChildren(...r.items.map((x) => h('div', '', h('dt', '', x.label), h('dd', '', h('b', '', x.value), x.date))));
 }
+const KINDS = { temp: ['Temperatura', '°C', 'de temperatura'], hum: ['Humitat', '%', 'd’humitat'], press: ['Pressió', 'hPa', 'de pressió'], wind: ['Vent', 'km/h', 'de vent'], gust: ['Ratxa', 'km/h', 'de ratxa'], rain: ['Pluja', 'mm', 'de pluja'], solar: ['Sol', 'W/m²', 'de sol'], uv: ['Índex UV', '', 'd’UV'] };
+function corrections() {
+  const list = (data.corrections ?? []).filter((e) => KINDS[e.k]);
+  const pending = data.pending ?? 0;
+  $('corregides').hidden = !list.length && !pending;
+  const by = {};
+  for (const e of list) by[e.k] = (by[e.k] ?? 0) + 1;
+  const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${num(n, 0)} ${KINDS[k][2]}`);
+  $('fixSummary').textContent = `${list.length ? `L’estació ha enviat ${plural(list.length, 'valor impossible', 'valors impossibles')}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : 'De moment no s’ha trobat cap valor impossible.'}${pending ? ` Encara ${pending === 1 ? 'falta 1 dia' : `falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
+  $('corregides').querySelector('details').hidden = !list.length;
+  $('fixRows').replaceChildren(...list.slice(0, 300).map((e) => {
+    const [name, unit] = KINDS[e.k];
+    const val = (v) => (isNum(v) ? `${num(v)} ${unit}`.trim() : 'Descartat');
+    return h('tr', '', h('td', '', `${dayShort(e.d)} ${e.d.slice(0, 4)}, ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix)));
+  }));
+  const recent = list.filter((e) => e.d >= addDays(ctx.date, -1)).length;
+  $('fixToday').hidden = !recent;
+  $('fixToday').textContent = `Entre ahir i avui s’${recent === 1 ? 'ha corregit 1 lectura errònia' : `han corregit ${recent} lectures errònies`}.`;
+}
 const curios = () => $('curios').replaceChildren(...I.curiosities(ctx).map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
 
 function draw() { drawScene($('scene'), ctx); day(); history(); }
 function render() {
   ctx = I.buildContext(data, data.demo ? data.generatedAt : Date.now());
-  hero(); insights(); activities(); metrics(); forecast(); records(); curios(); draw();
+  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); draw();
 }
 
 async function load() {

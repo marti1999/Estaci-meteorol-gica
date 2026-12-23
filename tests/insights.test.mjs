@@ -4,8 +4,10 @@ import { sunTimes, summarize, boilingPoint, windName, localParts, addDays } from
 import * as I from '../site/js/insights.js';
 import { niceTicks, bucket } from '../site/js/charts.js';
 import { demoData } from '../scripts/demo.mjs';
-import { createClient, toCurrent, toPoint, toDaily } from '../scripts/wu.mjs';
-import { mergeDaily, backfill } from '../scripts/update.mjs';
+import { createClient, toCurrent, toPoint, toPoints } from '../scripts/wu.mjs';
+import { discover, allowance, toDays } from '../scripts/update.mjs';
+import { cleanPoints } from '../scripts/clean.mjs';
+import { toCsv, fromCsv } from '../scripts/store.mjs';
 import { computeNormals } from '../scripts/openmeteo.mjs';
 
 const cfg = { lat: 41.59, lon: 2.22, tz: 'Europe/Madrid', elevation: 180 };
@@ -57,7 +59,7 @@ test('conversió de l’API de Weather Underground', () => {
   assert.equal(c.temp, 6.7); assert.equal(c.feels, 5); assert.equal(c.press, 1033.9);
   const p = toPoint({ obsTimeLocal: '2026-12-23 09:55:04', humidityAvg: 66, metric: { tempAvg: 6.7 } });
   assert.deepEqual([p.d, p.m, p.temp, p.rain], ['2026-12-23', 595, 6.7, null]);
-  assert.equal(toDaily({ obsTimeLocal: '2026-12-22 23:59:00', metric: { tempHigh: 12 } }).tmax, 12);
+  assert.deepEqual(toPoints([{ obsTimeLocal: '2026-12-22 10:05:00' }, { obsTimeLocal: '2026-12-22 09:55:00' }]).map((q) => q.m), [595, 605]);
 });
 test('la clau no surt mai als errors', async () => {
   for (const fetchImpl of [async () => { throw new TypeError('boom SECRET'); }, async () => ({ status: 401 }), async () => ({ status: 500, ok: false })]) {
@@ -65,14 +67,39 @@ test('la clau no surt mai als errors', async () => {
   }
   assert.deepEqual(await createClient({ key: 'k', stationId: 'X', pause: 0, fetchImpl: async () => ({ status: 204 }) })('a'), []);
 });
-test('historial: recuperació i fusió', async () => {
+test('historial: descoberta i pressupost de peticions', async () => {
   const calls = [];
-  const got = await backfill(async (_, q) => { calls.push(q); return calls.length <= 2 ? [{ obsTimeLocal: `${q.endDate.slice(0, 4)}-${q.endDate.slice(4, 6)}-${q.endDate.slice(6)} 23:59:00`, metric: { tempHigh: 1 } }] : []; }, '2026-12-23');
-  assert.equal(got.length, 2); assert.equal(calls.length, 14);
-  assert.deepEqual(calls[0], { startDate: '20261122', endDate: '20261222' }); assert.equal(calls[1].endDate, '20261121');
-  const m = mergeDaily([{ d: '2026-12-21', tmax: 1, rain: 0 }], [{ d: '2026-12-21', tmax: 2, rain: 0 }, { d: '2026-12-23', tmax: 9, rain: 0 }], '2026-12-23');
-  assert.deepEqual(m, [{ d: '2026-12-21', tmax: 2, rain: 0 }]);
+  const got = await discover(async (_, q) => { calls.push(q); return calls.length <= 2 ? [{ obsTimeLocal: `${q.endDate.slice(0, 4)}-${q.endDate.slice(4, 6)}-${q.endDate.slice(6)} 23:59:00` }] : []; }, '2026-12-23');
+  assert.deepEqual(got, ['2026-11-21', '2026-12-22']); assert.equal(calls.length, 14);
+  assert.equal(allowance([], NOW), 150);
+  assert.equal(allowance([{ t: NOW - 36e5, n: 940 }], NOW), 60);
+  assert.equal(allowance([{ t: NOW - 36e5, n: 1100 }], NOW), 0);
+  assert.equal(allowance([{ t: NOW - 25 * 36e5, n: 1100 }], NOW), 150);
 });
+const series = (over = {}, n = 60) => Array.from({ length: n }, (_, i) => ({ d: '2026-07-10', m: i * 5, temp: 34, thi: 34.2, tlo: 33.8, hum: 50, dew: 22, wind: 4, gust: 8, dir: 90, press: 1015, rain: 0, rate: 0, solar: 500, uv: 5, ...(over[i] ?? {}) }));
+test('lectures errònies: es corregeixen', () => {
+  let r = cleanPoints(series({ 20: { temp: 50, thi: 50, tlo: 50 } }));
+  assert.deepEqual(r.log, [{ d: '2026-07-10', m: 100, to: 100, n: 1, k: 'temp', raw: 50, fix: 34 }]);
+  assert.equal(toDays(r.points)[0].tmax, 34.2);
+  r = cleanPoints(series({ 20: { temp: 37, thi: 50 } })); assert.equal(toDays(r.points)[0].tmax, 34.2); // només la màxima de l'interval
+  r = cleanPoints(series({ 20: { temp: 45, thi: 45 }, 21: { temp: 45.5, thi: 46 } })); assert.equal(r.log[0].n, 2);
+  r = cleanPoints(series({ 59: { temp: 50, thi: 50, tlo: 50 } })); assert.equal(r.points.at(-1).temp, 34);
+  r = cleanPoints(series({ 30: { gust: 300 }, 40: { gust: 95 } })); assert.equal(toDays(r.points)[0].gust, 8); assert.equal(r.log.length, 2);
+  r = cleanPoints(series({ 30: { rain: 80 } })); assert.equal(toDays(r.points)[0].rain, 0);
+  const stuck = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 30, { rain: 120, hum: 80 }]));
+  assert.equal(toDays(cleanPoints(series(stuck)).points)[0].rain, 0);
+});
+test('lectures extremes però reals: no es toquen', () => {
+  // Tempesta: baixen 9° de cop, vent fort i 25 mm en mitja hora.
+  const storm = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 30, { temp: 25, thi: 25.2, tlo: 24.8, hum: 90, gust: [30, 72, 55, 40, 28][i] ?? 15, rain: Math.min(25, (i + 1) * 4) }]));
+  const r = cleanPoints(series(storm));
+  assert.deepEqual(r.log, []); const d = toDays(r.points)[0];
+  assert.equal(d.gust, 72); assert.equal(d.rain, 25); assert.equal(d.tmin, 24.8);
+  // El comptador es reinicia a mig dia: la pluja se segueix sumant.
+  const reset = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [i + 10, { hum: 90, rain: i < 25 ? 5 : i < 30 ? 0 : 2 }]));
+  assert.equal(toDays(cleanPoints(series(reset)).points)[0].rain, 7);
+});
+test('CSV d’anada i tornada', () => { const s = series({ 3: { gust: null } }, 5); assert.deepEqual(fromCsv('2026-07-10', toCsv(s)), s); });
 test('normals i eixos', () => {
   const rows = []; for (let d = '2011-01-01'; d <= '2014-12-31'; d = addDays(d, 1)) rows.push({ d, tmax: 20, tmin: 10 });
   const n = computeNormals(rows); assert.equal(Object.keys(n.days).length, 366); assert.deepEqual(n.days['02-29'], { tmax: 20, tmin: 10 });

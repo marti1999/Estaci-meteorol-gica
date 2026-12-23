@@ -38,6 +38,7 @@
     <div class="head"><h2>Avui comparat amb ahir</h2>
       <div class="pills" id="series" role="group" aria-label="Mesura"></div></div>
     <p class="legend"><span><i class="k a"></i>Avui</span><span><i class="k b"></i>Ahir</span><span id="unit"></span></p>
+    <p id="fixToday" class="lead" hidden></p>
     <svg id="dayChart" class="chart" tabindex="0" role="img"></svg>
   </section>
   <section class="wrap sec" id="previsio"><h2>Pròxims dies</h2><ol id="forecast" class="fc"></ol></section>
@@ -52,6 +53,8 @@
     <details><summary>Veure-ho en una taula</summary><div class="tbl"><table><thead><tr><th scope="col">Dia</th><th scope="col">Mín.</th><th scope="col">Màx.</th><th scope="col">Pluja</th><th scope="col">Ratxa</th></tr></thead><tbody id="histRows"></tbody></table></div></details>
   </section>
   <section class="wrap sec" id="records"><h2>Rècords de l’estació</h2><p id="recSince" class="lead"></p><dl id="recs" class="recs"></dl></section>
+  <section class="wrap sec" id="corregides" hidden><h2>Lectures corregides</h2><p id="fixSummary" class="lead"></p>
+    <details><summary>Veure què s’ha corregit</summary><div class="tbl"><table><thead><tr><th scope="col">Quan</th><th scope="col">Mesura</th><th scope="col">Rebut</th><th scope="col">Corregit</th></tr></thead><tbody id="fixRows"></tbody></table></div></details></section>
   <section class="band deep" id="curiositats"><div class="wrap"><h2>Dades curioses</h2><div id="curios" class="curios"></div></div></section>
 </main>
 <footer class="wrap foot"><p>Lectures de l’estació <a id="stLink" href="https://www.wunderground.com/dashboard/pws/ILLIDE13">ILLIDE13</a> a Weather Underground. Previsió i clima de referència d’<a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p><p>Les conclusions es calculen automàticament i són orientatives. Per a avisos oficials, consulta el <a href="https://www.meteo.cat/">Servei Meteorològic de Catalunya</a>.</p></footer>
