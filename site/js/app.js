@@ -372,6 +372,22 @@ function records() {
   $('recs').replaceChildren(...r.items.map((x) => h('div', '', h('dt', '', x.label), h('dd', '', h('b', '', x.value), x.date))));
 }
 const KINDS = { temp: ['Temperatura', '°C', 'de temperatura'], hum: ['Humitat', '%', 'd’humitat'], press: ['Pressió', 'hPa', 'de pressió'], wind: ['Vent', 'km/h', 'de vent'], gust: ['Ratxa', 'km/h', 'de ratxa'], rain: ['Pluja', 'mm', 'de pluja'], solar: ['Sol', 'W/m²', 'de sol'], uv: ['Índex UV', '', 'd’UV'] };
+/** Per a cada lectura corregida: veure aquell dia aquí, o l'original a Weather Underground. */
+function fixLinks(d) {
+  const date = dayFull(d), box = h('span', 'fixlinks');
+  // Avui ja és el que es veu en directe, i el dia triat ja és a la pàgina.
+  if (d !== ctx.date && !(per?.single && per.from === d)) {
+    const b = h('button', '', 'Veure el dia');
+    b.type = 'button'; b.setAttribute('aria-label', `Veure el dia ${date} a tota la pàgina`);
+    b.onclick = async () => { await setPeriod({ from: d, to: d }); scrollTo({ top: 0 }); $('pickName').focus({ preventScroll: true }); };
+    box.append(b);
+  }
+  const a = h('a', '', 'Weather Underground');
+  a.href = `https://www.wunderground.com/dashboard/pws/${encodeURIComponent(ctx.st.id)}/graph/${d}/${d}/daily`;
+  a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', `Original del ${date} a Weather Underground, en una pestanya nova`);
+  box.append(a);
+  return box;
+}
 function corrections() {
   const list = (data.corrections ?? []).filter((e) => KINDS[e.k] && (!per || (e.d >= per.from && e.d <= per.to)));
   const pending = per ? 0 : data.pending ?? 0;
@@ -381,10 +397,12 @@ function corrections() {
   const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${num(n, 0)} ${KINDS[k][2]}`);
   $('fixSummary').textContent = `${list.length ? `${per ? 'En aquestes dates, l’estació va enviar' : 'L’estació ha enviat'} ${plural(list.length, 'valor impossible', 'valors impossibles')}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : 'De moment no s’ha trobat cap valor impossible.'}${pending ? ` Encara ${pending === 1 ? 'falta 1 dia' : `falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
   $('corregides').querySelector('details').hidden = !list.length;
-  $('fixRows').replaceChildren(...list.slice(0, 300).map((e) => {
+  $('fixRows').replaceChildren(...list.slice(0, 300).flatMap((e) => {
     const [name, unit] = KINDS[e.k];
     const val = (v) => (isNum(v) ? `${num(v)} ${unit}`.trim() : 'Descartat');
-    return h('tr', '', h('td', '', `${e.d.split('-').reverse().join('/')} ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix)));
+    const links = h('td', '', fixLinks(e.d));
+    links.colSpan = 4;
+    return [h('tr', 'fix', h('td', '', `${e.d.slice(2).split('-').reverse().join('/')} ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix))), h('tr', '', links)];
   }));
   const recent = list.filter((e) => e.d >= addDays(ctx.date, -1)).length;
   $('fixToday').hidden = !recent || !!per;

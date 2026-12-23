@@ -95,6 +95,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
 .more summary>.ic{width:18px;height:18px;color:var(--soft);transition:transform .15s}.more [open]>summary>.ic{transform:rotate(90deg)}.more b{font-weight:600;display:flex;align-items:center;justify-self:start}.more .why{flex:none}.more .sum{color:var(--soft)}.more .spark{width:100%;height:30px;overflow:visible}.more [open] .spark{visibility:hidden}
 .more .legend{margin-top:0}.more .chart{height:200px;margin-bottom:18px}
 #histRows td{white-space:nowrap}
+.fix td{border:0;padding-bottom:0}#fixRows td[colspan]{padding-top:0}.fixlinks{display:flex;flex-wrap:wrap;gap:0 16px}.fixlinks a,.fixlinks button{display:inline-flex;align-items:center;min-height:36px;padding:0;border:0;background:none;color:var(--soft);font:500 14px/1.2 Figtree,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.fixlinks a:hover,.fixlinks button:hover{color:var(--ink)}
 .recs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 32px;margin-top:22px}
 .recs dt{color:var(--soft)}.recs dd b{display:block;font-size:clamp(30px,4vw,42px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
 .deep{background:var(--deep);color:#fff}
@@ -125,7 +126,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .ins{grid-column:span 3}.acts,.curios{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
  .flow,.faq{grid-template-columns:1fr}.lane:not(.in) li:last-child{padding-bottom:0}.lane:not(.in) li:last-child::before,.lane:not(.in) li:last-child::after{display:none}.faq{gap:18px}.tech div{grid-template-columns:1fr}
- table{font-size:14px}#fixRows td+td{white-space:nowrap}
+ table{font-size:14px}#fixRows td+td{white-space:nowrap}#corregides :is(th,td){padding-inline:3px}
  .ins{grid-column:1/-1}.ins.top{grid-template-columns:30px 1fr}.ins.top .ic{width:30px;height:30px}.insights{gap:24px}
  .acts{grid-template-columns:1fr;gap:18px}.metrics,.recs{grid-template-columns:repeat(2,minmax(0,1fr))}.recs{gap:22px 18px}
  .met{padding:14px 14px 12px}.met .val{font-size:31px}.met .ver{font-size:15px;line-height:1.3}.met .val small{font-size:15px}
