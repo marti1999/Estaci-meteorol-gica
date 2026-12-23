@@ -98,6 +98,16 @@ test('paquet corrupte de nit: pluja, sol i UV alhora', () => {
   const r = cleanPoints(series(bad)); const d = toDays(r.points)[0];
   assert.deepEqual([d.rain, d.solar, d.uv], [0, 0, 0]); assert.deepEqual(r.log.map((e) => e.k).sort(), ['rain', 'solar', 'uv']);
 });
+test('sensor encallat en el mateix valor', () => {
+  const stuck = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 20, { wind: 0, gust: 102.2, hum: i === 0 ? 33 : i === 6 ? 10 : 1 }]));
+  const r = cleanPoints(series(stuck)); const d = toDays(r.points)[0];
+  assert.equal(d.gust, 8); assert.ok(r.points.every((p) => p.hum === 50)); assert.equal(r.log.length, 2);
+});
+test('aiguat intens amb pluja abans i després: és real', () => {
+  const inc = [2, 6, 15, 14, 5, 1]; let t = 0;
+  const r = cleanPoints(series(Object.fromEntries(Array.from({ length: 40 }, (_, i) => { t += inc[i] ?? 0; return [i + 20, { hum: 93, rain: t }]; }))));
+  assert.equal(toDays(r.points)[0].rain, 43); assert.deepEqual(r.log, []);
+});
 test('lectures extremes però reals: no es toquen', () => {
   // Tempesta: baixen 9° de cop, vent fort i 25 mm en mitja hora.
   const storm = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 30, { temp: 25, thi: 25.2, tlo: 24.8, hum: 90, gust: [30, 72, 55, 40, 28][i] ?? 15, rain: Math.min(25, (i + 1) * 4) }]));

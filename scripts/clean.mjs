@@ -17,7 +17,7 @@ const RULES = {
 const RUN = 9; // lectures seguides, com a màxim, que pot durar un error de salt
 const GAP = 20; // minuts: més separades, dues lectures no es comparen
 const FILL = 60; // minuts: forat màxim que s'omple interpolant
-const RAIN_5MIN = 12; // mm en 5 minuts: més que això no és creïble
+const RAIN_5MIN = 12, RAIN_MAX = 25; // mm en 5 minuts: el primer només és creïble si plou també abans o després
 const LONE_RAIN = 1.5, LONE_HUM = 65; // un ruixat d'una sola lectura, amb l'aire sec, tampoc
 
 const time = (p) => Date.parse(`${p.d}T00:00:00Z`) / 6e4 + p.m;
@@ -42,7 +42,13 @@ export function findBad(values, times, rule) {
       }
       // Última lectura disponible: encara no se sap si tornarà, i només es descarta un salt enorme.
       if (end < 0 && a >= ok.length - 2 && Math.abs(step) > rule.jump * 2) end = ok.length;
-      if (end > 0) { for (let k = a; k < end; k++) bad.add(ok[k]); a = end; }
+      if (end > 0) {
+        for (let k = a; k < end; k++) bad.add(ok[k]);
+        // La lectura d'abans pot ser una mitjana que ja barreja valors bons i dolents.
+        const pre = a > 1 && times[ok[a - 1]] - times[ok[a - 2]] <= GAP ? prev - values[ok[a - 2]] : 0;
+        if (Math.sign(pre) === Math.sign(step) && Math.abs(pre) > rule.jump / 2) bad.add(ok[a - 1]);
+        a = end;
+      }
     }
   }
   if (rule.flash) {
@@ -54,14 +60,18 @@ export function findBad(values, times, rule) {
   }
   if (rule.burst) {
     // El vent sí que fa pics: només és un error si al voltant pràcticament no en fa.
-    ok.forEach((i, a) => {
-      const v = values[i];
-      if (v < rule.burst) return;
+    // Es mira el bloc sencer, perquè el sensor es pot quedar encallat en el mateix valor.
+    for (let a = 0; a < ok.length; a++) {
+      if (values[ok[a]] < rule.burst) continue;
+      let e = a;
+      while (e + 1 < ok.length && values[ok[e + 1]] >= rule.burst && times[ok[e + 1]] - times[ok[e]] <= GAP) e++;
       let around = 0, n = 0;
-      for (let b = a - 1; b >= 0 && times[i] - times[ok[b]] <= 30; b--) { around = Math.max(around, values[ok[b]]); n++; }
-      for (let b = a + 1; b < ok.length && times[ok[b]] - times[i] <= 30; b++) { around = Math.max(around, values[ok[b]]); n++; }
-      if (n >= 2 && v > 4 * Math.max(around, 8)) bad.add(i);
-    });
+      for (let b = a - 1; b >= 0 && times[ok[a]] - times[ok[b]] <= 30; b--) { around = Math.max(around, values[ok[b]]); n++; }
+      for (let b = e + 1; b < ok.length && times[ok[b]] - times[ok[e]] <= 30; b++) { around = Math.max(around, values[ok[b]]); n++; }
+      const low = Math.min(...ok.slice(a, e + 1).map((i) => values[i]));
+      if (n >= 2 && low > 4 * Math.max(around, 8)) for (let k = a; k <= e; k++) bad.add(ok[k]);
+      a = e;
+    }
   }
   return bad;
 }
@@ -103,7 +113,8 @@ export function cleanRain(day, suspect = new Set()) {
       const inc = p.rain - prev.rain;
       const slots = Math.max(1, (p.m - prev.m) / 5);
       const lone = !src.some((q, j) => j > 0 && j !== i && Math.abs(q.m - p.m) <= 30 && v[j] > v[j - 1]);
-      const absurd = inc > RAIN_5MIN * slots || (lone && inc >= LONE_RAIN && isNum(p.hum) && p.hum < LONE_HUM) || (lone && inc > 0 && suspect.has(i));
+      const real = src.some((q, j) => j > 0 && Math.abs(q.m - p.m) <= 30 && v[j] - v[j - 1] > 0 && v[j] - v[j - 1] <= RAIN_5MIN);
+      const absurd = inc > (real ? RAIN_MAX : RAIN_5MIN) * slots || (lone && inc >= LONE_RAIN && isNum(p.hum) && p.hum < LONE_HUM) || (lone && inc > 0 && suspect.has(i));
       if (absurd) bad.add(i);
       else if (inc > 0) total += inc; // si baixa, el comptador s'ha reiniciat i se segueix sumant
     }
