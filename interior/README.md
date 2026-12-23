@@ -9,12 +9,15 @@ La placa (M5Stack NanoC6 amb el sensor ENV III) mesura cada minut i envia les le
 
 ## 1. Cloudflare
 
-Obre <https://deploy.workers.cloudflare.com/?url=https://github.com/marti1999/Estaci-meteorol-gica/tree/main/interior/worker> i omple les dues claus:
+El servei ja està desplegat. Cloudflare està connectat a aquest repositori i el torna a desplegar amb cada canvi a `main`. Si mai cal refer-ho:
 
-- `DEVICE_KEY`: la de la placa, de 20 caràcters o més. Només permet afegir lectures.
-- `VIEW_PASSWORD`: la que demanarà la web, de 10 caràcters o més.
+1. A Cloudflare, crea un Worker important aquest repositori, amb **Root directory** `interior/worker`, sense *build command* i amb `npx wrangler deploy` com a *deploy command*. La base de dades es crea sola. El nom del Worker ha de ser el de `wrangler.jsonc`.
+2. Un cop desplegat, a **Settings → Variables and Secrets** del Worker (no a la secció Builds), afegeix dos secrets:
+   - `DEVICE_KEY`: la clau de la placa, de 20 caràcters o més. Només permet afegir lectures.
+   - `VIEW_PASSWORD`: la que demana la web, de 10 caràcters o més.
+3. Posa l'adreça del Worker (`https://….workers.dev`, sense barra al final) a `indoorUrl`, dins de `config.json`. Si és buida, la web no ensenya res de l'interior.
 
-No les posis en cap fitxer del repositori, que és públic. Després, posa l'adreça que et doni (`https://….workers.dev`, sense barra al final) a `indoorUrl`, dins de `config.json`. Fins que no hi és, la web no ensenya res de l'interior.
+No posis les claus en cap fitxer del repositori, que és públic.
 
 ## 2. Placa
 
