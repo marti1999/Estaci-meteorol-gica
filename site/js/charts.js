@@ -1,4 +1,4 @@
-import { isNum, windPoint } from './meteo.js';
+import { isNum, windPoint, smooth } from './meteo.js';
 import { num, clock } from './format.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -125,7 +125,8 @@ function lineChart(svg, { A, B, s, names, max, ticks: xt, slots, tol, gap, title
 
 /** Un dia sencer, hora per hora, comparat amb un altre. */
 export function dayChart(svg, today, yesterday, s, names = s.names ?? ['Avui', 'Ahir']) {
-  const pull = (a) => a.map((p) => [p.m, p[s.key]]);
+  const raw = (a) => a.map((p) => [p.m, p[s.key]]);
+  const pull = (a) => (s.smooth ? smooth(raw(a), s.smooth) : raw(a));
   lineChart(svg, {
     A: pull(today), B: pull(yesterday), s, names, max: 1440, ticks: [0, 6, 12, 18, 24].map((h) => [h * 60, `${h} h`]), slots: Array.from({ length: 97 }, (_, i) => i * 15),
     tol: 10, gap: 45, title: clock, about: `${names[0].toLowerCase()} i ${names[1].toLowerCase()}`,

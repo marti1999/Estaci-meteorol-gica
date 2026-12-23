@@ -92,6 +92,17 @@ export function windForce(kmh) {
   return steps.find(([max]) => kmh < max)[1];
 }
 
+/** Mitjana mòbil centrada: cada punt [minut, valor] passa a ser la mitjana dels que té a menys de mitja finestra. */
+export function smooth(points, minutes) {
+  const ok = points.filter((p) => isNum(p[1]));
+  let from = 0, to = 0, sum = 0;
+  return ok.map(([m]) => {
+    while (to < ok.length && ok[to][0] <= m + minutes / 2) sum += ok[to++][1];
+    while (ok[from][0] < m - minutes / 2) sum -= ok[from++][1];
+    return [m, Math.max(0, sum / (to - from))];
+  });
+}
+
 /** Sensació tèrmica: fred del vent per sota de 10° i xafogor per sobre de 27°. Fórmules del servei meteorològic dels EUA. */
 export function feelsLike(t, hum, wind) {
   if (!isNum(t)) return null;

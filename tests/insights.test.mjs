@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sunTimes, summarize, boilingPoint, windName, localParts, addDays } from '../site/js/meteo.js';
+import { sunTimes, summarize, boilingPoint, windName, localParts, addDays, smooth } from '../site/js/meteo.js';
 import * as I from '../site/js/insights.js';
 import { niceTicks, alignedTicks } from '../site/js/charts.js';
 import { demoData } from '../scripts/demo.mjs';
@@ -151,4 +151,9 @@ test('dades en directe sobre un fitxer antic', () => {
   assert.equal(r.corrections.length, 3); assert.equal(Math.max(...r.points.map((p) => p.temp)), 12);
   assert.equal(mergeLive(r, live, NOW).corrections.length, 3); // repetir-ho no duplica res
   assert.equal(mergeLive(old, {}, NOW), old);
+});
+
+test('la mitjana mòbil fa servir el temps, no el nombre de lectures', () => {
+  assert.deepEqual(smooth([[0, 0], [10, 6], [20, 3], [300, 8], [310, null]], 30), [[0, 3], [10, 3], [20, 4.5], [300, 8]]);
+  assert.deepEqual(smooth([], 30), []);
 });

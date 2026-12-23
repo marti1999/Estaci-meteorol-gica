@@ -13,7 +13,7 @@ import { setupMenu } from './menu.js';
 const $ = (id) => document.getElementById(id);
 const REFRESH = 5 * 60 * 1000;
 const SERIES = [
-  { key: 'temp', name: 'Temperatura', unit: '°C' }, { key: 'hum', name: 'Humitat', unit: '%' }, { key: 'wind', name: 'Vent', unit: 'km/h', zero: true, min: 5 },
+  { key: 'temp', name: 'Temperatura', unit: '°C' }, { key: 'hum', name: 'Humitat', unit: '%' }, { key: 'wind', name: 'Vent', unit: 'km/h', zero: true, min: 5, smooth: 60 },
   { key: 'press', name: 'Pressió', unit: 'hPa' }, { key: 'rain', name: 'Pluja', unit: 'mm', zero: true }, { key: 'solar', name: 'Sol', unit: 'W/m²', zero: true, min: 100 },
   { key: 'uv', name: 'Índex UV', unit: 'UV', zero: true, min: 3 }, { key: 'dew', name: 'Punt de rosada', unit: '°C' },
 ];
@@ -103,10 +103,12 @@ function pills(box, items, current, pick) {
     return b;
   }));
 }
+// El vent canvia a cada lectura: sense mitjana, les dues línies són només dents de serra.
+const dayUnit = (s) => (s.key === 'rain' ? 'mm acumulats' : s.smooth ? `${s.unit}, mitjana de ${s.smooth} minuts` : s.unit);
 function day() {
   if (per) { periodChart(); return; }
   $('dayTitle').textContent = 'Avui comparat amb ahir'; $('keyA').textContent = 'Avui'; $('keyB').textContent = 'Ahir'; $('keyBox').hidden = false;
-  $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit; dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
+  $('unit').textContent = dayUnit(series); dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
 }
 
 function forecast() {
@@ -176,7 +178,7 @@ function periodChart() {
   $('keyA').textContent = names[0]; $('keyB').textContent = single ? names[1] : P.periodName(before);
   $('keyBox').hidden = !has;
   if (single) {
-    $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit;
+    $('unit').textContent = dayUnit(series);
     dayChart($('dayChart'), per.points, per.prevPoints, series, names);
   } else {
     $('unit').textContent = DAILY_UNIT[series.key];
