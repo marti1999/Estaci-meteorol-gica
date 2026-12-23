@@ -606,15 +606,33 @@ $('pickForm').addEventListener('submit', (e) => {
   $('pick').close();
   setPeriod(p);
 });
-$('langNow').textContent = lang.toUpperCase();
-$('lang').value = lang;
-$('lang').onchange = () => {
-  const u = new URL(location.href), next = $('lang').value;
+// Menú d'idiomes. En triar-ne un, es desa i la pàgina es torna a carregar traduïda.
+const langItems = [...$('langList').children];
+const langMenu = (open) => { $('langList').hidden = !open; $('langOpen').setAttribute('aria-expanded', open); };
+function useLang(next) {
+  const u = new URL(location.href);
   u.searchParams.delete('idioma');
   try { localStorage.setItem('idioma', next); } catch { u.searchParams.set('idioma', next); }
   window.history.replaceState(null, '', u);
   location.reload();
-};
+}
+$('langNow').textContent = lang.toUpperCase();
+for (const b of langItems) {
+  if (b.value === lang) { b.setAttribute('aria-current', 'true'); $('langOpen').setAttribute('aria-label', `${$('langOpen').getAttribute('aria-label')}: ${b.textContent}`); }
+  b.onclick = () => { if (b.value === lang) { langMenu(false); $('langOpen').focus({ preventScroll: true }); } else useLang(b.value); };
+}
+$('langOpen').onclick = () => langMenu($('langList').hidden);
+$('lang').addEventListener('keydown', (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (e.key === 'Escape' && !$('langList').hidden) { langMenu(false); $('langOpen').focus({ preventScroll: true }); }
+  if (!step) return;
+  e.preventDefault();
+  const at = langItems.indexOf(document.activeElement);
+  langMenu(true);
+  langItems[at < 0 ? langItems.findIndex((b) => b.value === lang) : (at + step + langItems.length) % langItems.length].focus({ preventScroll: true });
+});
+$('lang').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('lang').contains(e.relatedTarget)) langMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!$('lang').contains(e.target)) langMenu(false); });
 // Si el menú falla, les dades s'han de veure igualment.
 let syncMenu = () => {};
 try { syncMenu = setupMenu(); } catch (e) { console.error(e); }
