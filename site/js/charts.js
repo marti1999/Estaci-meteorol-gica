@@ -170,9 +170,9 @@ function second(svg, bars, f, ticks, o) {
   const show = (d) => isNum(d[o.key]) && (!o.when || o.when(d));
   const v = bars.filter(show).map((d) => d[o.key]);
   if (!v.length) return;
-  const T = o.same ? ticks : alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
+  const T = alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
   const y = (q) => f.y(ticks[0] + ((q - T[0]) / (T.at(-1) - T[0])) * (ticks.at(-1) - ticks[0]));
-  if (!o.same) for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
+  for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
   if (o.line) svg.append(el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: 'var(--bg)', 'stroke-width': 5, 'stroke-linejoin': 'round' }), el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: o.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   if (!o.line || bars.length <= 31) bars.forEach((d, i) => { if (show(d)) svg.append(el('circle', { cx: f.x(i), cy: y(d[o.key]), r: f.slot < 8 ? 3 : 4.5, fill: o.color, stroke: 'var(--bg)', 'stroke-width': 1.5 })); });
 }
@@ -214,14 +214,13 @@ export function rangeHistory(svg, bars, o, pick) {
   }, dim(nodes), pick);
 }
 
-/** Columnes des de zero. Amb `second.same`, els punts van sobre el mateix eix que les columnes. */
+/** Columnes des de zero. `second` hi afegeix una altra mesura amb l'eix a la dreta. */
 export function columnHistory(svg, bars, o, pick) {
   clear(svg);
   const front = bars.map((d) => d[o.key]).filter(isNum);
-  const vals = o.second?.same ? [...front, ...bars.map((d) => d[o.second.key]).filter(isNum)] : front;
   if (!front.length || !svg.clientWidth) { empty(svg); return; }
   const max = Math.max(...front, 0);
-  const ticks = niceTicks(0, Math.max(o.min, ...vals), 3);
+  const ticks = niceTicks(0, Math.max(o.min, ...front), 3);
   const f = frame(svg, bars, ticks, 20, 34), { W, L, x, y, w } = f;
   const column = (i, v) => {
     const h = Math.max(1.5, y(0) - y(v)), r = Math.min(4, w / 2, h);
