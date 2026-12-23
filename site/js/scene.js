@@ -38,6 +38,7 @@ function dropTile(size, count, length, width, seed) {
 
 export function drawScene(box, c) {
   const W = box.clientWidth || 1200, H = box.clientHeight || 560, small = W < 700;
+  const base = small ? 62 : 0; // al mòbil, el terra puja per deixar lloc a la línia de seccions
   const raining = !c.stale && c.cur.rate > 0;
   const wind = c.stale || !(c.cur.wind > 0) ? 0 : c.cur.wind;
   const name = skyName(c.sun.altitude, c.skyRatio, raining);
@@ -60,8 +61,8 @@ export function drawScene(box, c) {
 
   // El sol recorre l'arc de la sortida (esquerra) a la posta (dreta).
   const f = (c.now - c.times.sunrise) / (c.times.sunset - c.times.sunrise);
-  const right = small ? W * 0.62 : W * 0.4;
-  const horizon = H - 105;
+  const right = small ? W * 0.78 : W * 0.4;
+  const horizon = H - base - 105;
   const sky = layer('astre');
   if (f > -0.03 && f < 1.03) {
     const cx = right + (W * 0.94 - right) * f;
@@ -90,7 +91,7 @@ export function drawScene(box, c) {
   const cloudy = raining || (c.skyRatio !== null && c.skyRatio < 0.75);
   if (cloudy) {
     // Es gronxen a la dreta i no travessen el cel, perquè no tapin mai la temperatura.
-    const spots = small ? [[0.76, 0.24, 1.2, 0.75], [0.98, 0.44, 1, 0.6], [0.6, 0.13, 0.7, 0.45]] : [[0.7, 0.34, 1.3, 0.75], [0.93, 0.5, 1, 0.6], [0.5, 0.6, 0.8, 0.45]];
+    const spots = small ? [[0.74, 0.14, 1.1, 0.75], [0.99, 0.38, 1, 0.6], [0.36, 0.11, 0.7, 0.45]] : [[0.7, 0.34, 1.3, 0.75], [0.93, 0.5, 1, 0.6], [0.5, 0.6, 0.8, 0.45]];
     for (const [i, [x, y, s, opacity]] of spots.entries()) {
       const u = (small ? 42 : 74) * s;
       const n = sprite(layer(i % 2 ? 'nuvol lent' : 'nuvol'), 'coto', W * x, H * y, u * 3.4, u * 2.4,
@@ -100,9 +101,10 @@ export function drawScene(box, c) {
   }
 
   // Montseny al fons, turons i plana del Vallès al davant.
-  const X = (v) => (v * W).toFixed(1), Y = (v) => (H - v).toFixed(1);
+  const X = (v) => (v * W).toFixed(1), Y = (v) => (H - base - v).toFixed(1);
   const far = dark ? '#1c3252' : '#3f749c', mid = dark ? '#12304a' : '#2b6470', near = dark ? '#0d2636' : '#1c4d4a', field = dark ? '#091c28' : '#123a3a';
-  const land = (cls, height, path) => {
+  const land = (cls, up, path) => {
+    const height = up + base;
     const n = el('svg', { width: W, height, viewBox: `0 ${H - height} ${W} ${height}` });
     n.style.top = `${H - height}px`; n.append(path);
     const l = layer(cls); l.append(n);
@@ -114,7 +116,7 @@ export function drawScene(box, c) {
   const front = land('camp', 32, el('path', { d: `M0 ${H}V${Y(18)}C${X(0.3)} ${Y(30)} ${X(0.6)} ${Y(10)} ${W} ${Y(26)}V${H}Z`, fill: field }));
 
   // L'estació. Les cassoletes giren segons el vent que fa.
-  const sx = W * (small ? 0.86 : 0.8), sy = H - 34, u = small ? 0.85 : 1.1;
+  const sx = W * (small ? 0.86 : 0.8), sy = H - base - 34, u = small ? 0.85 : 1.1;
   const white = { fill: '#f4f7f9', stroke: '#f4f7f9', 'stroke-width': 3, 'stroke-linecap': 'round' };
   const mast = el('g', { ...white, transform: `scale(${u})` });
   mast.append(el('path', { d: 'M0 10V-74M-26 -52H24', fill: 'none' }), el('path', { d: 'M-34 -66h16l-3 14h-10Z', stroke: 'none' }), el('path', { d: 'M15 -52h18M15 -46h18M15 -40h18M15 -34h18', 'stroke-width': 4 }));

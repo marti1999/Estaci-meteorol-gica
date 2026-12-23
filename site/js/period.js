@@ -166,7 +166,7 @@ export function sceneContext(q) {
   const mid = addDays(q.from, Math.floor((q.n - 1) / 2));
   const times = sunTimes(mid, st.lat, st.lon);
   const part = (f) => times.sunrise + (times.sunset - times.sunrise) * f;
-  const now = part(0.8); // prou avall perquè el sol no tapi el text
+  const now = part(0.6); // prou amunt i a la dreta perquè el sol no tapi el text
   let clear = 0;
   for (let t = times.sunrise; t < times.sunset; t += 9e5) clear += clearSky(sunPosition(t, st.lat, st.lon).altitude) / 4000;
   const n = col(q.rows, 'kwh').length;
