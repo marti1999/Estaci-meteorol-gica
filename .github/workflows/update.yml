@@ -2,7 +2,7 @@ name: Actualitza la web
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *' # cada 15 minuts, fora de les hores en punt
+    - cron: '3-58/5 * * * *' # cada 5 minuts, el mínim de GitHub. No garanteix que els llanci tots
   push:
     branches: [main]
   workflow_dispatch:
