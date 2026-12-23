@@ -33,11 +33,19 @@ export function toPoints(observations) {
 
 export function toDays(points) {
   const by = Map.groupBy ? Map.groupBy(points, (p) => p.d) : points.reduce((m, p) => m.set(p.d, [...(m.get(p.d) ?? []), p]), new Map());
+  const avg = (list, k) => { const a = list.map((p) => p[k]).filter(isNum); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
   const r = (v, n = 1) => (isNum(v) ? +v.toFixed(n) : null);
   return [...by].map(([d, pts]) => {
     const s = summarize(pts);
-    return { d, tmax: r(s.tmax), tmin: r(s.tmin), tavg: r(s.tavg), wind: r(s.wind), gust: r(s.gust), press: r(s.pmax), rain: r(s.rain), solar: r(s.solarMax, 0), uv: r(s.uv, 0) };
+    return { d, tmax: r(s.tmax), tmin: r(s.tmin), tavg: r(s.tavg), wind: r(s.wind), gust: r(s.gust), press: r(s.pmax), rain: r(s.rain), solar: r(s.solarMax, 0), uv: r(s.uv, 0), hum: r(avg(pts, 'hum'), 0), dew: r(avg(pts, 'dew')), kwh: r(s.solarKwh, 2), run: r(s.windRun, 0) };
   }).filter((d) => d.tmax !== null || d.rain !== null);
+}
+
+export const COLS = ['m', 'temp', 'thi', 'tlo', 'hum', 'dew', 'wind', 'gust', 'dir', 'press', 'rain', 'rate', 'solar', 'uv'];
+export const toCsv = (points) => `${COLS.join(',')}\n${points.map((p) => COLS.map((c) => p[c] ?? '').join(',')).join('\n')}\n`;
+export function fromCsv(d, text) {
+  const [head, ...rows] = text.trim().split('\n').map((l) => l.split(','));
+  return rows.map((r) => ({ d, ...Object.fromEntries(head.map((c, i) => [c, r[i] === '' || r[i] === undefined ? null : Number(r[i])])) }));
 }
 
 /** Corregeix les lectures i en treu els punts, els resums diaris i la lectura actual. */
@@ -56,7 +64,7 @@ export function assemble(points, current, today, tz) {
     // Si la temperatura s'ha corregit, la sensació original ja no val.
     cur = { ...c, feels: c.temp === current.temp ? current.feels : c.temp };
   }
-  return { current: cur, points: clean.filter((p) => p.d >= addDays(today, -1)), daily: toDays(clean).filter((d) => d.d < today), corrections: log };
+  return { current: cur, all: clean, points: clean.filter((p) => p.d >= addDays(today, -1)), daily: toDays(clean).filter((d) => d.d < today), corrections: log };
 }
 
 /** Posa les lectures del moment sobre les que havia publicat GitHub. */

@@ -14,6 +14,10 @@ export const dayShort = (date) => fmt(date, { day: 'numeric', month: 'short' });
 export const dayFull = (date) => fmt(date, { day: 'numeric', month: 'long', year: 'numeric' });
 /** Article davant d'una data: «el 14 de maig», però «l’1 de maig». */
 export const article = (prep, text) => (/^(1|11)\s/.test(text) ? `${{ el: '', del: 'de ', al: 'a ' }[prep]}l’${text}` : `${prep} ${text}`);
+/** «dimecres, 12 d’agost de 2026». */
+export const dayLong = (date) => fmt(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+export const monthYear = (date) => fmt(date, { month: 'long', year: 'numeric' });
+export const monthTick = (date) => `${fmt(date, { month: 'short' })} ${date.slice(2, 4)}`;
 export const weekday = (date) => fmt(date, { weekday: 'long' });
 export const month = (date) => fmt(date, { month: 'long' });
 /** «de gener», «d'abril». */

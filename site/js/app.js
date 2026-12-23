@@ -1,9 +1,10 @@
-import { isNum, addDays, windPoint } from './meteo.js';
-import { article, num, deg, clock, clockMs, dayShort, dayFull, weekday, capital, plural } from './format.js';
+import { isNum, addDays, windPoint, daysBetween } from './meteo.js';
+import { article, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday, capital, plural } from './format.js';
 import * as I from './insights.js';
-import { dayChart, tempHistory, rainHistory, bucket, spark, el, hideTip } from './charts.js';
+import * as P from './period.js';
+import { dayChart, spanChart, tempHistory, rainHistory, spark, el, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
-import { mergeLive } from './readings.js';
+import { mergeLive, fromCsv } from './readings.js';
 import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
 import * as In from './indoor.js';
@@ -16,6 +17,8 @@ const SERIES = [
 ];
 const RANGES = [[30, '30 dies'], [90, '90 dies'], [365, '1 any'], [Infinity, 'Tot']];
 let data, ctx, series = SERIES[0], range = 30;
+let period = null, per = null; // dates triades i el seu resum; sense dates, la pàgina és en directe
+let zoom = []; // agrupacions obertes a l'historial, de la més gran a la més petita
 
 /** Crea un element amb text segur. */
 function h(tag, cls, ...kids) {
@@ -27,6 +30,8 @@ function h(tag, cls, ...kids) {
 const ico = (name) => { const t = document.createElement('template'); t.innerHTML = icon(name); return t.content.firstChild; };
 
 function hero() {
+  if (per) { periodHero(); return; }
+  $('temp').setAttribute('aria-label', 'Temperatura actual');
   const { cur, sum, st } = ctx;
   $('place').textContent = st.place;
   $('demo').hidden = !data.demo;
@@ -41,13 +46,13 @@ function hero() {
 }
 
 function insights() {
-  const all = I.insights(ctx).slice(0, 7);
+  const all = (per ? P.periodInsights(per) : I.insights(ctx)).slice(0, 7);
   $('insights').replaceChildren(...(all.length ? all.map((x, i) => h('article', `ins ${x.tone}${i ? '' : ' top'}`, ico(x.icon), h('h3', '', x.title), h('p', '', x.text)))
-    : [h('p', 'empty', 'Tot tranquil: ara mateix no hi ha res destacable.')]));
+    : [h('p', 'empty', per ? 'No hi ha lectures d’aquestes dates.' : 'Tot tranquil: ara mateix no hi ha res destacable.')]));
 }
 
 function activities() {
-  const a = I.activities(ctx);
+  const a = per ? [] : I.activities(ctx);
   $('moment').hidden = !a.length;
   $('activities').replaceChildren(...a.map((x) => h('li', '', ico(x.icon), h('strong', '', x.name), h('em', '', ['Ara no', 'Regular', 'Sí, endavant'][x.level]), h('span', '', x.why))));
 }
@@ -57,9 +62,11 @@ function compass(dir) {
   s.append(el('circle', { cx: 26, cy: 26, r: 22, fill: 'none', stroke: 'var(--line)', 'stroke-width': 3 }), el('path', { d: 'M26 36 20 12 26 16 32 12Z', fill: 'var(--today)', transform: `rotate(${dir} 26 26)` }));
   return s;
 }
+const metric = (points, gap) => (label, value, unit, verdict, key, zero, extra) => h('div', 'met', h('div', 'lab', h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(points, key, zero, gap));
 function metrics() {
+  if (per) { periodMetrics(); return; }
   const { cur, today } = ctx, v = I.verdicts(ctx);
-  const card = (label, value, unit, verdict, key, zero, extra) => h('div', 'met', h('div', 'lab', h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(today, key, zero));
+  const card = metric(today);
   $('metrics').replaceChildren(
     card('Humitat', num(cur.hum, 0), '%', v.hum, 'hum'),
     card('Vent', num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
@@ -78,7 +85,11 @@ function pills(box, items, current, pick) {
     return b;
   }));
 }
-function day() { $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit; dayChart($('dayChart'), ctx.today, ctx.yesterday, series); }
+function day() {
+  if (per) { periodChart(); return; }
+  $('dayTitle').textContent = 'Avui comparat amb ahir'; $('keyA').textContent = 'Avui'; $('keyB').textContent = 'Ahir'; $('keyBox').hidden = false;
+  $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit; dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
+}
 
 function forecast() {
   const f = (ctx.forecast?.daily ?? []).filter((d) => d.d >= ctx.date && isNum(d.tmin) && isNum(d.tmax));
@@ -93,19 +104,201 @@ function forecast() {
   }));
 }
 
-function history() {
-  const days = ctx.daily.filter((d) => range === Infinity || d.d >= addDays(ctx.date, -range));
-  const bars = bucket(days, ctx.normals, Math.max(30, Math.floor($('tempHist').clientWidth / 7)));
-  $('normKey').hidden = !ctx.normals;
-  tempHistory($('tempHist'), bars); rainHistory($('rainHist'), bars);
-  const wet = days.filter((d) => d.rain >= 1), total = days.reduce((s, d) => s + (d.rain ?? 0), 0);
-  const t = days.map((d) => d.tavg).filter(isNum);
-  $('histSummary').textContent = days.length ? `${plural(days.length, 'dia', 'dies')} amb una temperatura mitjana de ${t.length ? deg(t.reduce((a, b) => a + b, 0) / t.length) : '–'}. Ha plogut ${plural(wet.length, 'dia', 'dies')}, amb ${num(total)} mm en total.${bars.length < days.length ? ` Cada barra resumeix ${bars[0].size} dies.` : ''}` : 'L’historial apareixerà quan l’estació tingui dies complets.';
-  $('histRows').replaceChildren(...[...days].reverse().map((d) => h('tr', '', h('td', '', `${dayShort(d.d)} ${d.d.slice(0, 4)}`), h('td', '', deg(d.tmin)), h('td', '', deg(d.tmax)), h('td', '', `${num(d.rain)} mm`), h('td', '', `${num(d.gust, 0)} km/h`))));
+// ---------- Dates triades ----------
+const dayCache = new Map();
+/** Lectures corregides d'un dia. Avui i ahir ja són a la pàgina; la resta es descarrega quan cal. */
+async function loadPoints(d) {
+  if (d === ctx.date) return ctx.today;
+  if (d === addDays(ctx.date, -1) && ctx.yesterday.length) return ctx.yesterday;
+  if (!ctx.daily.some((r) => r.d === d)) return [];
+  if (!dayCache.has(d)) {
+    const job = fetch(`data/days/${d}.csv`, { signal: AbortSignal.timeout(20000) }).then(async (r) => { if (!r.ok) throw new Error(`${d}: HTTP ${r.status}`); return fromCsv(d, await r.text()); });
+    dayCache.set(d, job);
+    job.catch(() => dayCache.delete(d)); // es tornarà a provar el proper cop
+  }
+  return dayCache.get(d);
+}
+
+function periodHero() {
+  $('place').textContent = ctx.st.place;
+  $('demo').hidden = !data.demo;
+  $('updated').textContent = per.single ? 'Dia seleccionat' : 'Dates seleccionades';
+  $('temp').setAttribute('aria-label', 'Temperatura mitjana');
+  $('temp').replaceChildren(num(per.sum.tavg), h('sup', '', '°'));
+  $('headline').textContent = P.periodHeadline(per);
+  $('range').textContent = P.periodRange(per);
+  document.title = `${capital(P.periodName(per))} a ${ctx.st.place}`;
+}
+
+function periodMetrics() {
+  const { sum, single, points: pts, rows, n } = per;
+  const src = single ? pts : rows.map((r) => ({ ...r, m: (daysBetween(per.from, r.d) / (n - 1)) * 1440 }));
+  const card = metric(src, single ? 45 : (1440 / (n - 1)) * 1.5);
+  const span = (k, unit, digits = 0) => {
+    const v = src.map((p) => p[k]).filter(isNum);
+    return v.length ? `${single ? 'Entre' : 'Mitjanes diàries, entre'} ${num(Math.min(...v), digits)} i ${num(Math.max(...v), digits)}${unit}` : 'Sense lectures';
+  };
+  const wet = per.wet.length;
+  $('metrics').replaceChildren(
+    card('Humitat mitjana', num(sum.hum, 0), '%', span('hum', ' %'), 'hum'),
+    card('Vent mitjà', num(sum.wind), 'km/h', isNum(sum.gust) ? `Ratxa màxima: ${num(sum.gust, 0)} km/h` : 'Sense lectures', 'wind', true),
+    card('Pluja', num(sum.rain), 'mm', !isNum(sum.rain) ? 'Sense lectures' : single ? (sum.rain > 0 ? 'Va ploure' : 'No va ploure') : wet ? `Va ploure ${plural(wet, 'dia', 'dies')}` : 'Cap dia de pluja', 'rain', true),
+    card(single ? 'Pressió mitjana' : 'Pressió', num(sum.press, 0), 'hPa', single ? span('press', ' hPa') : 'Mitjana de les màximes diàries', 'press'),
+    card('Índex UV màxim', num(sum.uv, 0), '', isNum(sum.solar) ? `Sol màxim: ${num(sum.solar, 0)} W/m²` : 'Sense lectures', 'solar', true),
+    card('Punt de rosada mitjà', num(sum.dew), '°C', span('dew', '°', 1), 'dew'),
+  );
+}
+
+const DAILY_UNIT = { temp: '°C, mitjana de cada dia', hum: '%, mitjana de cada dia', wind: 'km/h, mitjana de cada dia', press: 'hPa, màxima de cada dia', rain: 'mm acumulats', solar: 'W/m², màxim de cada dia' };
+function periodChart() {
+  const { single, before, from, n } = per;
+  const has = single ? per.prevPoints.length : per.prev.length;
+  const names = single ? [dayShort(from), dayShort(before.from)] : ['Aquestes dates', 'Període anterior'];
+  $('dayTitle').textContent = single ? 'Comparat amb el dia anterior' : 'Comparat amb el període anterior';
+  $('keyA').textContent = names[0]; $('keyB').textContent = single ? names[1] : P.periodName(before);
+  $('keyBox').hidden = !has;
+  if (single) {
+    $('unit').textContent = series.key === 'rain' ? 'mm acumulats' : series.unit;
+    dayChart($('dayChart'), per.points, per.prevPoints, series, names);
+  } else {
+    $('unit').textContent = DAILY_UNIT[series.key];
+    const B = P.dailySeries(per.prev, before.from, series.key).filter(([i]) => i < n);
+    spanChart($('dayChart'), P.dailySeries(per.rows, from, series.key), B, n, series, names, (i) => dayShort(addDays(from, i)), (i) => capital(dayLong(addDays(from, i))));
+  }
+}
+
+/** Títols, seccions i barra que canvien entre el directe i les dates triades. */
+function modeUi() {
+  const on = !!per;
+  document.documentElement.classList.toggle('dated', on);
+  $('picked').hidden = !on;
+  $('previsio').hidden = $('navFc').hidden = $('ranges').hidden = on;
+  $('insTitle').textContent = on ? 'Què va passar' : 'Què has de saber';
+  $('metTitle').textContent = !on ? 'Ara mateix' : per.single ? 'Dia seleccionat' : 'Dates seleccionades';
+  $('navNow').textContent = on ? 'Dades' : 'Ara';
+  $('navDay').textContent = on ? 'Comparació' : 'Avui i ahir';
+  if (!on) return;
+  $('pickName').textContent = capital(P.periodName(per));
+  $('pickName').setAttribute('aria-label', `${P.periodName(per)}. Canvia les dates`);
+  $('pickPrev').disabled = !P.clamp(P.shift(per, -1), firstDay(), ctx.date);
+  $('pickNext').disabled = !P.clamp(P.shift(per, 1), firstDay(), ctx.date);
+}
+const firstDay = () => ctx.daily[0]?.d ?? ctx.date;
+
+function setPeriod(p, save = true) {
+  hideTip();
+  period = p && P.clamp(p, firstDay(), ctx.date);
+  // Només avui és el mateix que el directe.
+  if (period?.from === ctx.date) period = null;
+  zoom = [];
+  if (save) {
+    const u = new URL(location.href);
+    u.searchParams.delete('des'); u.searchParams.delete('fins');
+    if (period) { u.searchParams.set('des', period.from); u.searchParams.set('fins', period.to); }
+    window.history.replaceState(null, '', u);
+  }
+  return paint();
+}
+
+function openPicker() {
+  const { from, to } = period ?? { from: '', to: '' };
+  for (const n of ['pickFrom', 'pickTo']) { $(n).min = firstDay(); $(n).max = ctx.date; }
+  $('pickFrom').value = from; $('pickTo').value = to === from ? '' : to;
+  $('pickError').textContent = '';
+  $('pickPresets').replaceChildren(...P.presets(firstDay(), ctx.date).map(([name, p]) => {
+    const b = h('button', '', name);
+    b.type = 'button'; b.setAttribute('aria-pressed', period?.from === p.from && period?.to === p.to);
+    b.onclick = () => { $('pick').close(); setPeriod(p); };
+    return b;
+  }));
+  $('pick').showModal();
+}
+
+// ---------- Historial ----------
+/** Dates i interval de les barres que toca dibuixar. */
+function historyView() {
+  const max = Math.max(30, Math.floor($('tempHist').clientWidth / 7));
+  const z = zoom.at(-1);
+  if (z) return { from: z.from, to: z.to, unit: P.CHILD[z.unit], name: z.name };
+  if (period) return { ...period, unit: P.unitFor(P.length(period), max), name: capital(P.periodName(period)) };
+  const to = addDays(ctx.date, -1), name = RANGES.find(([v]) => v === range)[1];
+  if (range === Infinity) return { from: firstDay(), to, unit: 'month', name };
+  let from = addDays(ctx.date, -range);
+  const unit = range === 365 ? 'week' : P.unitFor(range, max);
+  if (unit === 'week') from = P.monday(from); // la primera setmana també surt sencera
+  return { from: from < firstDay() ? firstDay() : from, to, unit, name };
+}
+
+function crumbs(view) {
+  const box = $('crumbs');
+  if (!zoom.length) {
+    box.replaceChildren(h('span', '', view.unit === 'hour' ? 'Cada barra és una hora.' : `Fes clic en una barra per veure-la per ${view.unit === 'day' ? 'hores' : 'dies'}.`));
+    return;
+  }
+  const root = period ? capital(P.periodName(period)) : RANGES.find(([v]) => v === range)[1];
+  const kids = [root, ...zoom.map((z) => z.name)].flatMap((name, i, all) => {
+    if (i === all.length - 1) return [h('strong', '', name)];
+    const b = h('button', '', name);
+    b.type = 'button';
+    b.onclick = () => { zoom = zoom.slice(0, i); hideTip(); history(); (box.querySelector('button') ?? $('tempHist')).focus({ preventScroll: true }); };
+    return [b, ico('next')];
+  });
+  if (view.from !== ctx.date) {
+    const all = h('button', 'whole', 'Mostra aquestes dates a tota la pàgina');
+    all.type = 'button';
+    all.onclick = () => { setPeriod({ from: view.from, to: view.to }); scrollTo({ top: 0 }); };
+    kids.push(all);
+  }
+  box.replaceChildren(...kids);
+}
+
+let historyRun = 0;
+async function history() {
+  const run = ++historyRun, view = historyView(), { from, to, unit } = view;
+  crumbs(view);
+  const rows = (period || zoom.length ? P.allDays(ctx) : ctx.daily).filter((d) => d.d >= from && d.d <= to);
+  let bars, points = [];
+  if (unit === 'hour') {
+    try { points = await loadPoints(from); } catch (e) {
+      console.warn(e);
+      if (run !== historyRun) return;
+      $('histSummary').textContent = 'Ara mateix no es poden carregar les lectures d’aquest dia. Torna-ho a provar d’aquí a una estona.';
+    }
+    if (run !== historyRun) return; // mentrestant s'ha triat una altra cosa
+    bars = P.hours(from, points);
+  } else bars = P.group(rows, ctx.normals, unit, from, to);
+  const pick = P.CHILD[unit] ? (i) => {
+    if (!bars[i].count) return;
+    zoom = [...zoom, bars[i]]; hideTip(); history();
+  } : null;
+  $('normKey').hidden = !ctx.normals || unit === 'hour';
+  tempHistory($('tempHist'), bars, pick); rainHistory($('rainHist'), bars, pick);
+
+  const cell = (...c) => h('tr', '', ...c.map((x) => h('td', '', x)));
+  $('histCol').textContent = unit === 'hour' ? 'Hora' : 'Dia';
+  if (unit === 'hour') {
+    const r = rows[0];
+    if (points.length) $('histSummary').textContent = `Mínima de ${deg(r?.tmin)} i màxima de ${deg(r?.tmax)}. ${r?.rain > 0 ? `Van caure ${num(r.rain)} mm.` : 'Sense pluja.'}${zoom.length ? ' Cada barra és una hora.' : ''}`;
+    else if (!r) $('histSummary').textContent = 'L’estació no va enviar lectures aquest dia.';
+    $('histRows').replaceChildren(...bars.filter((b) => b.count).map((b) => cell(b.name, deg(b.tmin), deg(b.tmax), `${num(b.rain)} mm`, `${num(b.gust, 0)} km/h`)));
+    return;
+  }
+  const wet = rows.filter((d) => d.rain >= 1), total = rows.reduce((s, d) => s + (d.rain ?? 0), 0);
+  const t = rows.map((d) => d.tavg).filter(isNum);
+  $('histSummary').textContent = rows.length ? `${plural(rows.length, 'dia', 'dies')} amb una temperatura mitjana de ${t.length ? deg(t.reduce((a, b) => a + b, 0) / t.length) : '–'}. ${wet.length ? `Ha plogut ${plural(wet.length, 'dia', 'dies')}, amb ${num(total)} mm en total` : total > 0 ? `Pluja: només ${num(total)} mm` : 'No ha plogut'}. Cada barra és ${P.UNIT[unit]}.` : period || zoom.length ? 'No hi ha lectures d’aquestes dates.' : 'L’historial apareixerà quan l’estació tingui dies complets.';
+  $('histRows').replaceChildren(...[...rows].reverse().map((d) => cell(`${dayShort(d.d)} ${d.d.slice(0, 4)}`, deg(d.tmin), deg(d.tmax), `${num(d.rain)} mm`, `${num(d.gust, 0)} km/h`)));
 }
 
 function records() {
-  const r = I.records(ctx);
+  const ext = per && P.dayExtremes(per);
+  $('recTitle').textContent = !per ? 'Rècords de l’estació' : per.single ? 'Extrems del dia' : 'Rècords d’aquestes dates';
+  if (per?.single) {
+    $('records').hidden = !ext;
+    $('recSince').textContent = '';
+    if (ext) $('recs').replaceChildren(...ext.map((x) => h('div', '', h('dt', '', x.label), h('dd', '', h('b', '', x.value), x.date))));
+    return;
+  }
+  const r = I.records(per ? { daily: per.rows } : ctx);
   $('records').hidden = !r;
   if (!r) return;
   $('recSince').textContent = `Entre ${plural(r.count, 'dia mesurat', 'dies mesurats')}, des ${article('del', r.since)}.`;
@@ -113,13 +306,13 @@ function records() {
 }
 const KINDS = { temp: ['Temperatura', '°C', 'de temperatura'], hum: ['Humitat', '%', 'd’humitat'], press: ['Pressió', 'hPa', 'de pressió'], wind: ['Vent', 'km/h', 'de vent'], gust: ['Ratxa', 'km/h', 'de ratxa'], rain: ['Pluja', 'mm', 'de pluja'], solar: ['Sol', 'W/m²', 'de sol'], uv: ['Índex UV', '', 'd’UV'] };
 function corrections() {
-  const list = (data.corrections ?? []).filter((e) => KINDS[e.k]);
-  const pending = data.pending ?? 0;
+  const list = (data.corrections ?? []).filter((e) => KINDS[e.k] && (!per || (e.d >= per.from && e.d <= per.to)));
+  const pending = per ? 0 : data.pending ?? 0;
   $('corregides').hidden = !list.length && !pending;
   const by = {};
   for (const e of list) by[e.k] = (by[e.k] ?? 0) + 1;
   const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${num(n, 0)} ${KINDS[k][2]}`);
-  $('fixSummary').textContent = `${list.length ? `L’estació ha enviat ${plural(list.length, 'valor impossible', 'valors impossibles')}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : 'De moment no s’ha trobat cap valor impossible.'}${pending ? ` Encara ${pending === 1 ? 'falta 1 dia' : `falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
+  $('fixSummary').textContent = `${list.length ? `${per ? 'En aquestes dates, l’estació va enviar' : 'L’estació ha enviat'} ${plural(list.length, 'valor impossible', 'valors impossibles')}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : 'De moment no s’ha trobat cap valor impossible.'}${pending ? ` Encara ${pending === 1 ? 'falta 1 dia' : `falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
   $('corregides').querySelector('details').hidden = !list.length;
   $('fixRows').replaceChildren(...list.slice(0, 300).map((e) => {
     const [name, unit] = KINDS[e.k];
@@ -127,10 +320,14 @@ function corrections() {
     return h('tr', '', h('td', '', `${e.d.split('-').reverse().join('/')} ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix)));
   }));
   const recent = list.filter((e) => e.d >= addDays(ctx.date, -1)).length;
-  $('fixToday').hidden = !recent;
+  $('fixToday').hidden = !recent || !!per;
   $('fixToday').textContent = `Entre ahir i avui s’${recent === 1 ? 'ha corregit 1 lectura errònia' : `han corregit ${recent} lectures errònies`}.`;
 }
-const curios = () => $('curios').replaceChildren(...I.curiosities(ctx).map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
+function curios() {
+  const list = per ? P.periodCuriosities(per) : I.curiosities(ctx);
+  $('curiositats').hidden = !list.length;
+  $('curios').replaceChildren(...list.map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
+}
 
 /** Secció «Com està muntat»: el text és a index.html i aquí només hi van les xifres. */
 function howItWorks() {
@@ -160,6 +357,8 @@ function inShow(state, note) {
 function renderIndoor() {
   if (!indoor) return;
   inCtx = In.indoorContext(indoor, ctx, inSample ? ctx.now : Date.now());
+  if (per) { periodIndoor(); return; }
+  $('inGraph').hidden = false;
   const { cur, diff } = inCtx;
   inShow(cur ? 'open' : 'empty', In.indoorNote(inCtx));
   if (!cur) return;
@@ -171,6 +370,22 @@ function renderIndoor() {
     card('Humitat', num(cur.hum, 0), '%', In.humVerdict(cur.hum), 'hum'),
   );
   inChart();
+}
+
+/** De dins només es guarda el resum de cada dia: és el que es pot veure en dates passades. */
+function periodIndoor() {
+  const { rows, days } = In.indoorDays(inCtx.daily, per.from, per.to);
+  inShow(days ? 'open' : 'empty', days ? '' : 'No hi ha lectures de dins d’aquestes dates.');
+  $('inGraph').hidden = true;
+  $('inTip').replaceChildren();
+  if (!days) return;
+  const pts = rows.map((r) => ({ temp: r.tavg, hum: r.havg, m: (daysBetween(per.from, r.d) / Math.max(1, per.n - 1)) * 1440 }));
+  const card = metric(pts, (1440 / Math.max(1, per.n - 1)) * 1.5);
+  const r = In.indoorSummary(rows);
+  $('inMetrics').replaceChildren(
+    card('Temperatura mitjana', num(r.tavg), '°C', `Entre ${deg(r.tmin)} i ${deg(r.tmax)}`, 'temp'),
+    card('Humitat mitjana', num(r.havg, 0), '%', `Entre ${num(r.hmin, 0)} i ${num(r.hmax, 0)} %`, 'hum'),
+  );
 }
 
 async function loadIndoor() {
@@ -201,10 +416,35 @@ $('inForm').addEventListener('submit', async (e) => {
   button.disabled = false;
 });
 
-function draw() { drawScene($('scene'), ctx); day(); history(); if (inCtx?.cur && indoor) inChart(); }
+function draw() { drawScene($('scene'), per ? P.sceneContext(per) : ctx); day(); history(); if (!per && inCtx?.cur && indoor) inChart(); }
+let paintRun = 0;
+/** Pinta tota la pàgina, en directe o amb les dates triades. */
+async function paint() {
+  const run = ++paintRun, p = period;
+  let next = null;
+  if (p) {
+    let points = [], prev = [];
+    if (p.from === p.to) {
+      document.documentElement.classList.add('busy');
+      const got = await Promise.allSettled([loadPoints(p.from), loadPoints(addDays(p.from, -1))]);
+      if (run !== paintRun) return;
+      [points, prev] = got.map((g) => { if (g.status === 'rejected') console.warn(g.reason); return g.value ?? []; });
+    }
+    next = P.buildPeriod(ctx, p, points, prev);
+  }
+  document.documentElement.classList.remove('busy');
+  per = next;
+  modeUi(); hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); howItWorks(); draw(); renderIndoor();
+}
+let fromUrl = true;
 function render() {
   ctx = I.buildContext(data, data.demo ? data.generatedAt : Date.now());
-  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); howItWorks(); draw(); renderIndoor();
+  if (fromUrl) {
+    fromUrl = false;
+    const q = new URLSearchParams(location.search);
+    if (q.has('des')) return setPeriod({ from: q.get('des'), to: q.get('fins') ?? q.get('des') }, false);
+  }
+  return paint();
 }
 
 async function load() {
@@ -218,7 +458,7 @@ async function load() {
     if (!data) { $('updated').textContent = 'Sense connexió'; $('headline').textContent = 'No s’han pogut carregar les dades. Torna-ho a provar d’aquí a uns minuts.'; }
   }
   if (!data) return;
-  render();
+  await render();
   await Promise.all([data.demo ? null : refresh(), loadIndoor()]);
 }
 
@@ -238,13 +478,26 @@ async function refresh() {
   const done = await Promise.allSettled(jobs);
   for (const d of done) if (d.status === 'rejected') console.warn(d.reason);
   if (forecastAt > data.generatedAt) data.forecast = forecastNow;
-  if (jobs.length) render();
+  if (jobs.length) await render();
 }
 
 for (const n of document.querySelectorAll('[data-icon]')) n.append(ico(n.dataset.icon));
 pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
 pills($('inSeries'), IN_SERIES.map((s) => [s, s.name]), inSeries, (s) => { inSeries = s; if (inCtx) inChart(); });
-pills($('ranges'), RANGES, range, (r) => { range = r; if (ctx) history(); });
+pills($('ranges'), RANGES, range, (r) => { range = r; zoom = []; if (ctx) history(); });
+$('pickOpen').onclick = $('pickName').onclick = () => { if (ctx) openPicker(); };
+$('pickPrev').onclick = () => setPeriod(P.shift(period, -1));
+$('pickNext').onclick = () => setPeriod(P.shift(period, 1));
+$('pickLive').onclick = () => { setPeriod(null); $('pickOpen').focus({ preventScroll: true }); };
+$('pickCancel').onclick = () => $('pick').close();
+$('pick').addEventListener('click', (e) => { if (e.target === $('pick')) $('pick').close(); });
+$('pickForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const from = $('pickFrom').value, p = { from, to: $('pickTo').value || from };
+  if (!P.clamp(p, firstDay(), ctx.date)) { $('pickError').textContent = `Hi ha dades des ${article('del', dayFull(firstDay()))} fins avui.`; return; }
+  $('pick').close();
+  setPeriod(p);
+});
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
 addEventListener('scroll', hideTip, { passive: true });

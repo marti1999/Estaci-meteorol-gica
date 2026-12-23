@@ -27,13 +27,30 @@
     </div>
   </div>
 </header>
-<nav class="nav" aria-label="Seccions"><div class="wrap scroll">
-  <a href="#conclusions">Conclusions</a><a href="#ara">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic">Avui i ahir</a><a href="#previsio">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a><a href="#muntatge">Com funciona</a>
-</div></nav>
+<div class="nav"><div class="wrap navrow"><nav class="scroll" aria-label="Seccions">
+  <a href="#conclusions">Conclusions</a><a href="#ara" id="navNow">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic" id="navDay">Avui i ahir</a><a href="#previsio" id="navFc">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a><a href="#muntatge">Com funciona</a>
+</nav><button type="button" id="pickOpen" class="pickbtn" aria-haspopup="dialog"><span data-icon="calendar"></span>Tria dates</button></div>
+<div id="picked" class="picked" role="region" aria-label="Dates triades" hidden><div class="wrap">
+  <button type="button" id="pickPrev" class="arrow" aria-label="Dates anteriors"><span data-icon="prev"></span></button>
+  <button type="button" id="pickName" class="pickname" aria-haspopup="dialog"></button>
+  <button type="button" id="pickNext" class="arrow" aria-label="Dates següents"><span data-icon="next"></span></button>
+  <button type="button" id="pickLive" class="golive">Torna a ara</button>
+</div></div></div>
+<dialog id="pick" class="pick" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">Quines dates vols veure?</h2>
+  <div id="pickPresets" class="pills"></div>
+  <form id="pickForm">
+    <label>Des del dia<input type="date" id="pickFrom" required></label>
+    <label>Fins al dia<input type="date" id="pickTo" aria-describedby="pickHint"></label>
+    <p id="pickHint" class="lead">Per veure un sol dia, deixa buida la segona data.</p>
+    <p id="pickError" class="err" role="alert"></p>
+    <div class="pickact"><button type="button" id="pickCancel">Cancel·la</button><button type="submit">Mostra-ho</button></div>
+  </form>
+</dialog>
 <main>
-  <section class="wrap sec" id="conclusions"><h2>Què has de saber</h2><div id="insights" class="insights"></div></section>
+  <section class="wrap sec" id="conclusions"><h2 id="insTitle">Què has de saber</h2><div id="insights" class="insights"></div></section>
   <section class="band sun" id="moment"><div class="wrap"><h2>És bon moment per…</h2><ul id="activities" class="acts"></ul></div></section>
-  <section class="wrap sec" id="ara"><h2>Ara mateix</h2><div id="metrics" class="metrics"></div></section>
+  <section class="wrap sec" id="ara"><h2 id="metTitle">Ara mateix</h2><div id="metrics" class="metrics"></div></section>
   <section class="wrap sec" id="interior" hidden>
     <h2>A casa</h2>
     <p id="inDemo" class="demo" hidden>Dades simulades: la placa encara no està connectada</p>
@@ -46,30 +63,31 @@
     <div id="inBody" hidden>
       <article id="inTip" class="ins intip"></article>
       <div id="inMetrics" class="metrics two"></div>
-      <div class="head"><h3>Avui, a dins i a fora</h3><div class="pills" id="inSeries" role="group" aria-label="Mesura de l’interior"></div></div>
+      <div id="inGraph"><div class="head"><h3>Avui, a dins i a fora</h3><div class="pills" id="inSeries" role="group" aria-label="Mesura de l’interior"></div></div>
       <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span><span id="inUnit"></span></p>
-      <svg id="inChart" class="chart" tabindex="0" role="img"></svg>
+      <svg id="inChart" class="chart" tabindex="0" role="img"></svg></div>
     </div>
   </section>
   <section class="wrap sec" id="grafic">
-    <div class="head"><h2>Avui comparat amb ahir</h2>
+    <div class="head"><h2 id="dayTitle">Avui comparat amb ahir</h2>
       <div class="pills" id="series" role="group" aria-label="Mesura"></div></div>
-    <p class="legend"><span><i class="k a"></i>Avui</span><span><i class="k b"></i>Ahir</span><span id="unit"></span></p>
+    <p class="legend"><span><i class="k a"></i><b id="keyA">Avui</b></span><span id="keyBox"><i class="k b"></i><b id="keyB">Ahir</b></span><span id="unit"></span></p>
     <p id="fixToday" class="lead" hidden></p>
     <svg id="dayChart" class="chart" tabindex="0" role="img"></svg>
   </section>
   <section class="wrap sec" id="previsio"><h2>Pròxims dies</h2><ol id="forecast" class="fc"></ol></section>
   <section class="wrap sec" id="historial">
     <div class="head"><h2>Historial</h2><div class="pills" id="ranges" role="group" aria-label="Període"></div></div>
-    <p id="histSummary" class="lead"></p>
+    <div id="crumbs" class="crumbs" role="group" aria-label="Ampliació"></div>
+    <p id="histSummary" class="lead" aria-live="polite"></p>
     <h3>Temperatura mínima i màxima, °C</h3>
     <p class="legend"><span><i class="k box"></i>De mínima a màxima</span><span id="normKey"><i class="k norm"></i>Normal 1991–2020</span></p>
     <svg id="tempHist" class="chart" tabindex="0" role="img"></svg>
     <h3>Pluja, mm</h3>
     <svg id="rainHist" class="chart short" tabindex="0" role="img"></svg>
-    <details><summary>Veure-ho en una taula</summary><div class="tbl"><table><thead><tr><th scope="col">Dia</th><th scope="col">Mín.</th><th scope="col">Màx.</th><th scope="col">Pluja</th><th scope="col">Ratxa</th></tr></thead><tbody id="histRows"></tbody></table></div></details>
+    <details><summary>Veure-ho en una taula</summary><div class="tbl"><table><thead><tr><th scope="col" id="histCol">Dia</th><th scope="col">Mín.</th><th scope="col">Màx.</th><th scope="col">Pluja</th><th scope="col">Ratxa</th></tr></thead><tbody id="histRows"></tbody></table></div></details>
   </section>
-  <section class="wrap sec" id="records"><h2>Rècords de l’estació</h2><p id="recSince" class="lead"></p><dl id="recs" class="recs"></dl></section>
+  <section class="wrap sec" id="records"><h2 id="recTitle">Rècords de l’estació</h2><p id="recSince" class="lead"></p><dl id="recs" class="recs"></dl></section>
   <section class="wrap sec" id="corregides" hidden><h2>Lectures corregides</h2><p id="fixSummary" class="lead"></p>
     <details><summary>Veure què s’ha corregit</summary><div class="tbl"><table><thead><tr><th scope="col">Quan</th><th scope="col">Mesura</th><th scope="col">Rebut</th><th scope="col">Corregit</th></tr></thead><tbody id="fixRows"></tbody></table></div></details></section>
   <section class="band deep" id="curiositats"><div class="wrap"><h2>Dades curioses</h2><div id="curios" class="curios"></div></div></section>

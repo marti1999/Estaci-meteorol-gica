@@ -71,6 +71,17 @@ export function indoorNote(c) {
   return `Última lectura a les ${clock(at)}.${isNum(c.day?.tmin) ? ` Avui: mínima ${deg(c.day.tmin)}, màxima ${deg(c.day.tmax)}.` : ''}`;
 }
 
+export function indoorDays(daily, from, to) {
+  const rows = daily.filter((r) => r.d >= from && r.d <= to && (isNum(r.tavg) || isNum(r.havg)));
+  return { rows, days: rows.length };
+}
+export function indoorSummary(rows) {
+  const col = (k) => rows.map((r) => r[k]).filter(isNum);
+  const of = (k, f) => { const a = col(k); return a.length ? f(a) : null; };
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, max = (a) => Math.max(...a), min = (a) => Math.min(...a);
+  return { tavg: of('tavg', mean), tmin: of('tmin', min), tmax: of('tmax', max), havg: of('havg', mean), hmin: of('hmin', min), hmax: of('hmax', max) };
+}
+
 /** Dades simulades per veure la secció sense la placa (?interior=exemple). */
 export function sampleIndoor(out, nowMs) {
   const now = Math.floor(nowMs / 1000);

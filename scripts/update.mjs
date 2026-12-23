@@ -1,5 +1,5 @@
 // Descarrega les dades i escriu site/data/weather.json. S'executa a GitHub Actions.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createClient } from './wu.mjs';
 import { fetchNormals } from './openmeteo.mjs';
@@ -39,6 +39,15 @@ export async function discover(get, today, maxChunks = 180) {
 export function allowance(usage, now) {
   const used = usage.filter((u) => now - u.t < 864e5).reduce((s, u) => s + u.n, 0);
   return Math.max(0, Math.min(PER_RUN, HISTORY_BUDGET - used));
+}
+
+/** Publica les lectures corregides de cada dia complet. La web només descarrega els dies que es miren. */
+export async function publishDays(points, today, dir = new URL('site/data/days/', root)) {
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  const by = new Map();
+  for (const p of points) if (p.d < today) by.set(p.d, [...(by.get(p.d) ?? []), p]);
+  for (const [d, list] of by) await saveDay(dir, d, list);
 }
 
 async function main() {
@@ -91,7 +100,9 @@ async function main() {
     const all = [];
     for (const d of [...have].sort()) if (d < today) all.push(...await loadDay(RAW, d));
     all.push(...extra, ...todayPts);
-    const { current: cur, points: recent, daily, corrections: log } = assemble(all, current, today, config.tz);
+    const { current: cur, all: clean, points: recent, daily, corrections: log } = assemble(all, current, today, config.tz);
+
+    await publishDays(clean, today);
 
     let normals = await readJson('data/normals.json', null);
     if (!normals) {

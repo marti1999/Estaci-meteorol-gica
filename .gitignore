@@ -1,6 +1,6 @@
 node_modules/
 .env
-site/data/weather.json
+site/data/
 .dev.vars
 .wrangler/
 interior/placa/src/secrets.h

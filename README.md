@@ -5,11 +5,15 @@ Web de l'estació [ILLIDE13](https://www.wunderground.com/dashboard/pws/ILLIDE13
 ## Com funciona
 
 1. Cada 12 minuts, més o menys, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
-2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Qui visita la web només llegeix aquest fitxer.
+2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Les lectures ja corregides de cada dia van a part, a `site/data/days/`, i el navegador només descarrega els dies que es miren hora per hora. Cap d'aquests fitxers es desa al repositori.
 3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (entre 300 i 450) no s'arribi mai al límit gratuït de 1.500.
 4. `site/js/clean.js` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
 
 El ritme el marca `.github/workflows/rellotge.yml`, perquè l'horari propi de GitHub (`schedule`) sovint falla. Cada actualització posa en marxa el rellotge, que espera 10 minuts i en llança una altra. Si la cadena s'aturés, qualsevol canvi al repositori o **Actions → Actualitza la web → Run workflow** la torna a engegar.
+
+## Mirar dates concretes
+
+**Tria dates** canvia tota la pàgina a un dia o a un període, i l'adreça ho recorda (`?des=2026-08-12&fins=2026-08-25`). A l'historial, clicar una barra l'obre en intervals més petits: mes → dies → hores, o setmana → dies → hores. Les setmanes van de dilluns a diumenge.
 
 ## Posada en marxa
 
@@ -36,6 +40,7 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | --- | --- |
 | `config.json` | Identificador, lloc i coordenades arrodonides |
 | `site/js/insights.js` | Conclusions, consells, rècords i curiositats |
+| `site/js/period.js` | Dates triades: setmanes, mesos, hores i conclusions d'un període passat |
 | `site/js/meteo.js` | Càlculs de sol, lluna, vent i humitat |
 | `site/js/charts.js`, `scene.js` | Gràfics i paisatge de la capçalera |
 | `scripts/` | Descàrrega de dades i dades d'exemple |

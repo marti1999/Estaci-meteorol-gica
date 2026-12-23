@@ -1,0 +1,254 @@
+// Dates triades: intervals de calendari, agrupacions i conclusions d'un dia o d'un període passat. Funcions pures, sense DOM.
+import { isNum, addDays, daysBetween, summarize, sunPosition, sunTimes, clearSky, moonPhase, moonName } from './meteo.js';
+import { article, num, deg, clock, dayMonth, dayShort, dayFull, dayLong, monthTick, monthYear, plural, capital, duration } from './format.js';
+import { feeling } from './insights.js';
+import { toDays } from './readings.js';
+
+const WET = 1; // mm: a partir d'aquí un dia compta com a dia de pluja
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const total = (a) => (a.length ? a.reduce((x, y) => x + y, 0) : null);
+const col = (rows, k) => rows.map((r) => r[k]).filter(isNum);
+const top = (rows, k, dir = 1) => rows.filter((r) => isNum(r[k])).reduce((a, b) => (!a || dir * (b[k] - a[k]) > 0 ? b : a), null);
+
+// ---------- Calendari ----------
+export const monday = (d) => addDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+export const monthStart = (d) => `${d.slice(0, 7)}-01`;
+export const monthEnd = (d) => addDays(monthStart(addDays(monthStart(d), 31)), -1);
+export const length = (p) => daysBetween(p.from, p.to) + 1;
+const isMonth = (p) => p.from === monthStart(p.from) && p.to === monthEnd(p.from);
+
+export function periodName(p) {
+  if (p.from === p.to) return dayLong(p.from);
+  if (isMonth(p)) return monthYear(p.from);
+  return `${p.from.slice(0, 4) === p.to.slice(0, 4) ? dayMonth(p.from) : dayFull(p.from)} – ${dayFull(p.to)}`;
+}
+/** El període anterior o el següent: un mes sencer es mou per mesos, i la resta, tants dies com dura. */
+export function shift(p, dir) {
+  if (isMonth(p)) {
+    const from = dir < 0 ? monthStart(addDays(p.from, -1)) : addDays(p.to, 1);
+    return { from, to: monthEnd(from) };
+  }
+  const n = length(p) * dir;
+  return { from: addDays(p.from, n), to: addDays(p.to, n) };
+}
+/** Ordena les dates i les retalla al que hi ha mesurat. Torna null si no en queda res. */
+export function clamp(p, first, last) {
+  const ok = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && addDays(d, 0) === d;
+  if (!ok(p.from) || !ok(p.to)) return null;
+  let [from, to] = [p.from, p.to].sort();
+  if (to < first || from > last) return null;
+  if (from < first) from = first;
+  if (to > last) to = last;
+  return { from, to };
+}
+export function presets(first, today) {
+  const y = addDays(today, -1), w = monday(today), m = monthStart(today), pm = addDays(m, -1);
+  const lastYear = `${+today.slice(0, 4) - 1}${today.slice(4)}`;
+  return [
+    ['Ahir', { from: y, to: y }],
+    ['Aquesta setmana', { from: w, to: today }],
+    ['Setmana passada', { from: addDays(w, -7), to: addDays(w, -1) }],
+    ['Aquest mes', { from: m, to: today }],
+    ['Mes passat', { from: monthStart(pm), to: pm }],
+    ['Avui fa un any', { from: lastYear, to: lastYear }],
+  ].filter(([, p]) => p.from !== today).map(([name, p]) => [name, clamp(p, first, today)]).filter(([, p]) => p);
+}
+
+// ---------- Agrupacions ----------
+export const CHILD = { month: 'day', week: 'day', day: 'hour' };
+export const UNIT = { month: 'un mes', week: 'una setmana, de dilluns a diumenge', day: 'un dia', hour: 'una hora' };
+/** Interval de les barres segons quants dies són i quantes barres hi caben. */
+export const unitFor = (days, maxBars) => (days <= 1 ? 'hour' : days <= Math.min(maxBars, 100) ? 'day' : days <= 400 ? 'week' : 'month');
+
+/** Una barra per dia, setmana de calendari o mes, amb els dies sense lectures com a barres buides. */
+export function group(rows, normals, unit, from, to) {
+  const by = new Map(rows.map((r) => [r.d, r]));
+  const out = [];
+  for (let a = from; a <= to;) {
+    const full = unit === 'day' ? a : unit === 'week' ? addDays(monday(a), 6) : monthEnd(a);
+    const b = full < to ? full : to;
+    const g = [], n = [];
+    for (let d = a; d <= b; d = addDays(d, 1)) {
+      if (by.has(d)) g.push(by.get(d));
+      const q = normals?.days?.[d.slice(5)];
+      if (q) n.push(q);
+    }
+    const whole = unit === 'month' && a === monthStart(a);
+    out.push({
+      unit, from: a, to: b, count: g.length,
+      name: unit === 'day' ? capital(dayLong(a)) : whole ? capital(monthYear(a)) : a === b ? dayFull(a) : `${dayShort(a)} – ${dayFull(b)}`,
+      tick: unit === 'month' ? monthTick(a) : dayShort(a),
+      tmax: top(g, 'tmax')?.tmax ?? null, tmin: top(g, 'tmin', -1)?.tmin ?? null, amax: mean(col(g, 'tmax')), amin: mean(col(g, 'tmin')),
+      rain: total(col(g, 'rain')), nmax: mean(n.map((q) => q.tmax)), nmin: mean(n.map((q) => q.tmin)),
+    });
+    a = addDays(b, 1);
+  }
+  return out;
+}
+
+/** Les 24 hores d'un dia. La pluja arriba acumulada: cada hora és la diferència amb l'anterior. */
+export function hours(d, points) {
+  let before = 0;
+  return Array.from({ length: 24 }, (_, h) => {
+    const g = points.filter((p) => Math.floor(p.m / 60) === h);
+    const s = summarize(g);
+    const rain = isNum(s.rain) ? Math.max(0, Math.round((s.rain - before) * 100) / 100) : null;
+    if (isNum(s.rain)) before = Math.max(before, s.rain);
+    return { unit: 'hour', from: d, to: d, count: g.length, h, name: `De ${h} a ${h + 1} h`, tick: `${h} h`, tmax: s.tmax, tmin: s.tmin, gust: s.gust, rain, nmax: null, nmin: null };
+  });
+}
+
+// ---------- Resum del període ----------
+export const allDays = (c) => [...c.daily, ...toDays(c.today)];
+
+export function buildPeriod(c, p, points = [], prevPoints = []) {
+  const single = p.from === p.to, all = allDays(c);
+  const pick = (q) => all.filter((r) => r.d >= q.from && r.d <= q.to);
+  const rows = pick(p), before = shift(p, -1), prev = pick(before);
+  const s = single && points.length ? summarize(points) : null;
+  const avg = (k) => mean(col(rows, k));
+  const sum = {
+    tavg: avg('tavg'), tmax: top(rows, 'tmax')?.tmax ?? null, tmin: top(rows, 'tmin', -1)?.tmin ?? null,
+    hum: avg('hum'), dew: avg('dew'), wind: avg('wind'), press: s ? mean(col(points, 'press')) : avg('press'), gust: top(rows, 'gust')?.gust ?? null, rain: total(col(rows, 'rain')),
+    uv: top(rows, 'uv')?.uv ?? null, solar: top(rows, 'solar')?.solar ?? null, kwh: total(col(rows, 'kwh')), run: total(col(rows, 'run')),
+  };
+  // El dia d'avui encara no té la màxima ni la mínima definitives: no es compara amb el normal.
+  const full = rows.filter((r) => r.d < c.date && isNum(r.tmax) && isNum(r.tmin) && c.normals?.days?.[r.d.slice(5)]);
+  const norm = full.length ? { tmax: mean(full.map((r) => c.normals.days[r.d.slice(5)].tmax)), tmin: mean(full.map((r) => c.normals.days[r.d.slice(5)].tmin)) } : null;
+  const anomaly = norm ? mean(full.map((r) => (r.tmax + r.tmin) / 2)) - (norm.tmax + norm.tmin) / 2 : null;
+  return { c, ...p, n: length(p), single, rows, prev, before, all, points, prevPoints, s, sum, norm, anomaly, wet: rows.filter((r) => r.rain >= WET) };
+}
+
+const off = (a) => (Math.abs(a) < 0.5 ? 'dins la normalitat' : `${deg(Math.abs(a))} ${a > 0 ? 'per sobre' : 'per sota'} del normal`);
+export function periodHeadline(q) {
+  if (!isNum(q.sum.tavg)) return q.single ? 'Aquest dia l’estació no va enviar dades.' : 'En aquestes dates l’estació no va enviar dades.';
+  const base = q.single ? `Dia ${feeling(q.sum.tavg)}` : 'Temperatura mitjana';
+  return `${base}${isNum(q.anomaly) ? `, ${off(q.anomaly)}` : ''}.`;
+}
+export function periodRange(q) {
+  if (!isNum(q.sum.tavg)) return '';
+  const r = q.sum.rain;
+  return `${q.single ? 'És la mitjana del dia. ' : ''}Mínima ${deg(q.sum.tmin)}, màxima ${deg(q.sum.tmax)}.${isNum(r) ? (r > 0 ? ` Pluja: ${num(r)} mm.` : ' Sense pluja.') : ''}`;
+}
+
+/** Context per pintar el paisatge: migdia passat, amb el sol i la pluja que hi va haver. */
+export function sceneContext(q) {
+  const { st } = q.c;
+  const mid = addDays(q.from, Math.floor((q.n - 1) / 2));
+  const times = sunTimes(mid, st.lat, st.lon);
+  const part = (f) => times.sunrise + (times.sunset - times.sunrise) * f;
+  const now = part(0.8); // prou avall perquè el sol no tapi el text
+  let clear = 0;
+  for (let t = times.sunrise; t < times.sunset; t += 9e5) clear += clearSky(sunPosition(t, st.lat, st.lon).altitude) / 4000;
+  const n = col(q.rows, 'kwh').length;
+  return { now, times, stale: false, sun: sunPosition(part(0.6), st.lat, st.lon), skyRatio: n && clear ? q.sum.kwh / n / clear : null, cur: { rate: q.rows.length && q.wet.length > q.rows.length / 2 ? 1 : 0 } };
+}
+
+const ORD = ['', '', '2n ', '3r ', '4t ', '5è '];
+/** Posició d'un dia entre tots els mesurats. Només es diu si és de les cinc primeres. */
+function rank(q, k, dir, name) {
+  const v = q.rows[0]?.[k], days = q.all.filter((r) => isNum(r[k]));
+  if (!isNum(v) || days.length < 60) return null;
+  const pos = days.filter((r) => dir * (r[k] - v) > 0).length + 1;
+  return pos <= 5 ? `El ${ORD[pos]}dia ${name} de l’estació` : null;
+}
+const on = (d) => article('el', dayMonth(d));
+const at = (m) => (isNum(m) ? ` a les ${clock(m)}` : '');
+
+/** Conclusions d'un període ja passat, ordenades per importància. */
+export function periodInsights(q) {
+  const out = [];
+  const add = (prio, tone, icon, title, text) => out.push({ prio, tone, icon, title, text });
+  const { sum, rows, single, s, c } = q;
+  if (!rows.length) return out;
+
+  if (isNum(q.anomaly)) {
+    const a = q.anomaly, n = q.norm;
+    add(Math.abs(a) >= 2 ? 80 : 45, 'info', 'thermo', Math.abs(a) < 0.5 ? 'Temperatura dins la normalitat' : `${deg(Math.abs(a))} ${a > 0 ? 'més càlid' : 'més fred'} del normal`,
+      `${single ? `Va anar de ${deg(sum.tmin)} a ${deg(sum.tmax)}.` : `La mitjana va ser de ${deg(sum.tavg)}.`} En aquestes dates el més habitual és anar de ${deg(n.tmin, 0)} a ${deg(n.tmax, 0)}.`);
+  }
+  if (single) {
+    const hot = rank(q, 'tmax', 1, 'més calorós'), cold = rank(q, 'tmin', -1, 'més fred');
+    if (hot) add(90, 'warn', 'trophy', hot, `Es va arribar a ${deg(sum.tmax)}${at(s?.tmaxAt)}.`);
+    if (cold) add(90, 'warn', 'trophy', cold, `Es va baixar fins a ${deg(sum.tmin)}${at(s?.tminAt)}.`);
+    const wet = sum.rain >= WET ? rank(q, 'rain', 1, 'més plujós') : null;
+    if (sum.rain > 0) {
+      const wetPts = q.points.filter((p, i) => p.rain > (q.points[i - 1]?.rain ?? 0));
+      add(wet ? 88 : 70, 'info', wet ? 'trophy' : 'rain', wet ?? `Van caure ${num(sum.rain)} mm`, `${wet ? `Van caure ${num(sum.rain)} mm. ` : ''}${!q.points.length ? '' : wetPts.length > 1 ? `La pluja va caure entre les ${clock(wetPts[0].m)} i les ${clock(wetPts.at(-1).m)}.` : 'Va ser un ruixat curt.'}`.trim());
+    }
+    if (isNum(sum.tmax) && sum.tmax - sum.tmin >= 14) add(55, 'info', 'thermo', `${deg(sum.tmax - sum.tmin)} de diferència en un sol dia`, s ? `De ${deg(s.tmin)} a les ${clock(s.tminAt)} fins a ${deg(s.tmax)} a les ${clock(s.tmaxAt)}.` : `De ${deg(sum.tmin)} a ${deg(sum.tmax)}.`);
+  } else {
+    const hot = top(rows, 'tmax'), cold = top(rows, 'tmin', -1);
+    if (hot) add(66, 'info', 'sun', `El dia més calorós, ${on(hot.d)}`, `La màxima va ser de ${deg(hot.tmax)}.`);
+    if (cold) add(65, 'info', 'thermo', `El dia més fred, ${on(cold.d)}`, `La mínima va ser de ${deg(cold.tmin)}.`);
+    const w = top(rows, 'rain');
+    if (sum.rain > 0) add(70, 'info', 'rain', `${num(sum.rain)} mm de pluja`, `${q.wet.length ? `Va ploure ${plural(q.wet.length, 'dia', 'dies')}. ` : ''}El més plujós va ser ${on(w.d)}, amb ${num(w.rain)} mm.`);
+    else if (sum.rain === 0) add(60, 'info', 'drop', 'Ni una gota de pluja', `L’estació no va recollir aigua en ${plural(rows.length, 'dia', 'dies')}.`);
+    const warm = rows.filter((r) => r.tmin >= 20).length, hot30 = rows.filter((r) => r.tmax >= 30).length;
+    if (hot30) add(58, 'warn', 'sun', `${plural(hot30, 'dia', 'dies')} de 30° o més`, warm ? `${warm === 1 ? 'Una nit no va' : `${num(warm, 0)} nits no van`} baixar de 20°.` : 'Cap nit es va quedar per sobre de 20°.');
+  }
+  const ice = rows.filter((r) => r.tmin <= 0).length;
+  if (ice) add(75, 'alert', 'snow', single ? 'Va glaçar' : `${plural(ice, 'dia', 'dies')} amb glaçada`, single ? `La mínima va ser de ${deg(sum.tmin)}${at(s?.tminAt)}.` : `La temperatura va baixar a zero o menys. La més baixa va ser de ${deg(sum.tmin)}.`);
+  if (sum.gust >= 40) {
+    const g = top(rows, 'gust'), when = single ? at(q.points.find((p) => p.gust === g.gust)?.m) : ` ${on(g.d)}`;
+    add(72, sum.gust >= 50 ? 'alert' : 'warn', 'wind', `Ratxa de ${num(sum.gust, 0)} km/h`, `La més forta va arribar${when}.`);
+  }
+
+  const compare = (list, title, name) => {
+    const t = mean(col(list, 'tavg')), r = total(col(list, 'rain'));
+    if (list.length < q.n * 0.8 || !isNum(t) || !isNum(sum.tavg)) return;
+    const d = sum.tavg - t;
+    add(Math.abs(d) >= 2 ? 62 : 40, 'info', 'chart', Math.abs(d) < 0.5 ? `Gairebé igual que ${title}` : `${deg(Math.abs(d))} més ${d > 0 ? 'càlid' : 'fred'} que ${title}`,
+      `La mitjana ${name} va ser de ${deg(t)}${isNum(r) && isNum(sum.rain) && (r > 0 || sum.rain > 0) ? `. Hi van caure ${num(r)} mm, i ${single ? 'aquest dia' : 'en aquestes dates'}, ${num(sum.rain)}` : ''}.`);
+  };
+  compare(q.prev, single ? 'el dia anterior' : isMonth(q) ? 'el mes anterior' : 'el període anterior', single ? 'del dia abans' : 'd’abans');
+  const back = (d) => addDays(`${+d.slice(0, 4) - 1}${d.slice(4) === '-02-29' ? '-02-28' : d.slice(4)}`, 0);
+  if (q.n <= 366) compare(q.all.filter((r) => r.d >= back(q.from) && r.d <= back(q.to)), 'un any abans', 'd’un any abans');
+
+  const lost = q.n - rows.length;
+  if (lost) add(30, 'info', 'alert', `${lost === 1 ? 'Falta 1 dia' : `Falten ${num(lost, 0)} dies`} de dades`, 'L’estació no va enviar lectures aquests dies, i no compten per als resums.');
+  else if (q.to === c.date) add(30, 'info', 'chart', 'El dia d’avui encara no s’ha acabat', 'Les xifres d’avui poden canviar fins a mitjanit.');
+  return out.sort((a, b) => b.prio - a.prio);
+}
+
+/** Extrems d'un sol dia, amb l'hora. */
+export function dayExtremes(q) {
+  const P = q.points;
+  if (!q.single || !P.length) return null;
+  const items = [];
+  const add = (label, k, dir, fmt, min = -Infinity) => { const p = top(P, k, dir); if (p && p[k] > min) items.push({ label, value: fmt(p[k]), date: `A les ${clock(p.m)}` }); };
+  add('Temperatura màxima', P.some((p) => isNum(p.thi)) ? 'thi' : 'temp', 1, deg);
+  add('Temperatura mínima', P.some((p) => isNum(p.tlo)) ? 'tlo' : 'temp', -1, deg);
+  add('Ratxa més forta', 'gust', 1, (v) => `${num(v, 0)} km/h`, 0);
+  add('Humitat màxima', 'hum', 1, (v) => `${num(v, 0)} %`);
+  add('Humitat mínima', 'hum', -1, (v) => `${num(v, 0)} %`);
+  add('Sol més intens', 'solar', 1, (v) => `${num(v, 0)} W/m²`, 0);
+  return items;
+}
+
+export function periodCuriosities(q) {
+  const out = [];
+  const add = (value, unit, text) => out.push({ value, unit, text });
+  const { sum, single, c } = q, { st } = c;
+  const when = single ? 'aquell dia' : 'aquells dies';
+  if (sum.rain >= 1) add(num(sum.rain * 100, 0), 'litres', `Aigua que va caure ${when} sobre una teulada de 100 m². Omple unes ${num((sum.rain * 100) / 150, 0)} banyeres.`);
+  if (sum.kwh >= 0.05) add(num(sum.kwh), 'kWh/m²', `Energia del sol rebuda ${when}. Un metre quadrat de placa solar en trauria per carregar el mòbil unes ${num((sum.kwh * 200) / 15, 0)} vegades.`);
+  if (sum.run >= 1) add(num(sum.run, 0), 'km', `Distància que va recórrer ${when} l’aire que passava per l’estació.`);
+  const a = sunTimes(q.from, st.lat, st.lon).length, b = sunTimes(q.to, st.lat, st.lon).length;
+  if (single) {
+    add(duration(a), '', 'De claror, de la sortida a la posta del sol.');
+    const m = moonPhase(Date.parse(`${q.from}T21:00:00Z`));
+    add(capital(moonName(m)), '', `Aquella nit tenia il·luminat un ${num((1 - Math.cos(2 * Math.PI * m)) * 50, 0)}% de la cara que veiem.`);
+  } else if (Math.abs(b - a) >= 1 && q.n <= 200) add(num(Math.abs(b - a), 0), 'minuts', `De claror que es van ${b > a ? 'guanyar' : 'perdre'} entre el primer dia i l’últim.`);
+  return out;
+}
+
+/** Valors per dia de les dates triades i de les anteriors, per dibuixar-los sobre el mateix eix. */
+export function dailySeries(rows, from, key) {
+  let acc = 0;
+  return rows.map((r) => {
+    const v = r[key === 'temp' ? 'tavg' : key];
+    if (key === 'rain' && isNum(v)) acc += v;
+    return [daysBetween(from, r.d), key === 'rain' ? acc : v ?? null];
+  });
+}

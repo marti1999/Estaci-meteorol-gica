@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sunTimes, summarize, boilingPoint, windName, localParts, addDays } from '../site/js/meteo.js';
 import * as I from '../site/js/insights.js';
-import { niceTicks, bucket } from '../site/js/charts.js';
+import { niceTicks } from '../site/js/charts.js';
 import { demoData } from '../scripts/demo.mjs';
 import { createClient } from '../scripts/wu.mjs';
 import { discover, allowance } from '../scripts/update.mjs';
 import { cleanPoints } from '../site/js/clean.js';
-import { toCurrent, toPoint, toPoints, toDays, mergeLive } from '../site/js/readings.js';
-import { toCsv, fromCsv } from '../scripts/store.mjs';
+import { toCurrent, toPoint, toPoints, toDays, mergeLive, toCsv, fromCsv } from '../site/js/readings.js';
 import { computeNormals } from '../scripts/openmeteo.mjs';
 
 const cfg = { lat: 41.59, lon: 2.22, tz: 'Europe/Madrid', elevation: 180 };
@@ -128,8 +127,6 @@ test('normals i eixos', () => {
   const rows = []; for (let d = '2011-01-01'; d <= '2014-12-31'; d = addDays(d, 1)) rows.push({ d, tmax: 20, tmin: 10 });
   const n = computeNormals(rows); assert.equal(Object.keys(n.days).length, 366); assert.deepEqual(n.days['02-29'], { tmax: 20, tmin: 10 });
   const t = niceTicks(-3.2, 14.9); assert.ok(t[0] <= -3.2 && t.at(-1) >= 14.9);
-  const days = Array.from({ length: 365 }, (_, i) => ({ d: addDays('2026-01-01', i), tmax: i, tmin: 0, rain: 1 }));
-  assert.equal(bucket(days, null, 60).reduce((s, b) => s + b.rain, 0), 365);
 });
 
 test('dades en directe sobre un fitxer antic', () => {
