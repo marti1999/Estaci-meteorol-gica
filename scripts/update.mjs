@@ -5,6 +5,7 @@ import { createClient } from './wu.mjs';
 import { fetchNormals } from './openmeteo.mjs';
 import { demoData } from './demo.mjs';
 import { listDays, saveDay, loadDay } from './store.mjs';
+import { planRefresh, runRefresh } from './refresh.mjs';
 import { addDays, localParts } from '../site/js/meteo.js';
 import { toCurrent, toPoints, assemble } from '../site/js/readings.js';
 import { fetchForecast } from '../site/js/forecast.js';
@@ -12,7 +13,7 @@ import { fetchForecast } from '../site/js/forecast.js';
 const root = new URL('../', import.meta.url);
 const RAW = new URL('data/raw/', root);
 // Weather Underground permet 1.500 peticions al dia i 30 per minut. El dia a dia en gasta entre 300 i 450;
-// la recuperació de l'historial s'atura en arribar a 800 en les últimes 24 hores.
+// la recuperació de l'historial i la revisió setmanal s'aturen en arribar a 800 en les últimes 24 hores.
 const HISTORY_BUDGET = 800;
 const PER_RUN = 150;
 
@@ -93,8 +94,19 @@ async function main() {
       if (d === yesterday && minute < 20) { extra = pts; continue; }
       if (pts.length) { await saveDay(RAW, d, pts); have.add(d); } else index.empty.push(d);
     }
+    // Un cop per setmana, i només si no queda historial per baixar.
+    const saved = JSON.stringify(await readJson('data/refresh.json', null));
+    const review = pending ? null : planRefresh(JSON.parse(saved), today, minute);
+    if (review?.todo.length) {
+      const changed = await runRefresh(review, RAW, fetchDay, left);
+      for (const d of changed) have.add(d);
+      index.empty = index.empty.filter((d) => !have.has(d));
+      console.log(`Revisió setmanal: ${changed.length} dies actualitzats, ${review.todo.length} per mirar.`);
+    }
+    if (review && JSON.stringify(review) !== saved) await writeJson('data/refresh.json', review);
+
     const spent = get.count - before;
-    if (spent > 1) await writeJson('data/usage.json', [...usage, { t: now, n: get.count }]);
+    if (spent) await writeJson('data/usage.json', [...usage, { t: now, n: get.count }]);
     await writeJson('data/index.json', index);
 
     const all = [];

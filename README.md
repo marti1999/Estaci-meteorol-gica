@@ -2,12 +2,15 @@
 
 Web de l'estació [ILLIDE13](https://www.wunderground.com/dashboard/pws/ILLIDE13). És gratuïta, funciona a GitHub Pages i no necessita cap ordinador encès.
 
+Per modificar-la, o per entendre com encaixa tot i què s'ha de configurar fora del codi, comença per [CLAUDE.md](CLAUDE.md).
+
 ## Com funciona
 
 1. Cada 12 minuts, més o menys, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
 2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Les lectures ja corregides de cada dia van a part, a `site/data/days/`, i el navegador només descarrega els dies que es miren hora per hora. Cap d'aquests fitxers es desa al repositori.
 3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (entre 300 i 450) no s'arribi mai al límit gratuït de 1.500.
-4. `site/js/clean.js` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
+4. Un cop per setmana torna a baixar els últims 30 dies, per si Weather Underground n'ha corregit algun, i es queda la versió nova si no és pitjor.
+5. `site/js/clean.js` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
 
 El ritme el marca `.github/workflows/rellotge.yml`, perquè l'horari propi de GitHub (`schedule`) sovint falla. Cada actualització posa en marxa el rellotge, que espera 10 minuts i en llança una altra. Si la cadena s'aturés, qualsevol canvi al repositori o **Actions → Actualitza la web → Run workflow** la torna a engegar.
 
@@ -43,7 +46,10 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `site/js/period.js` | Dates triades: setmanes, mesos, hores i conclusions d'un període passat |
 | `site/js/meteo.js` | Càlculs de sol, lluna, vent i humitat |
 | `site/js/charts.js`, `scene.js` | Gràfics i paisatge de la capçalera |
-| `scripts/` | Descàrrega de dades i dades d'exemple |
+| `scripts/update.mjs` | Descàrrega de dades; `refresh.mjs` és la revisió setmanal i `demo.mjs`, les dades d'exemple |
+| `site/js/clean.js` | Correcció de lectures errònies |
+| `data/raw/` | Lectures originals, un fitxer per dia |
+| `interior/` | Temperatura de dins de casa |
 
 Dades de previsió i clima: [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 

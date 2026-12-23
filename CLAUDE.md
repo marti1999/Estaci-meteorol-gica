@@ -1,0 +1,113 @@
+# Guia per continuar el projecte
+
+Tot el que cal saber per mantenir aquesta web sense haver-la vist mai. El [README](README.md) explica què fa i com es posa en marxa; [interior/README.md](interior/README.md), la part de dins de casa. Aquí hi ha com encaixa tot, què no es veu al codi i per què és així.
+
+## En un minut
+
+- Web estàtica de l'estació ILLIDE13 (VEVOR YT60234), a Lliçà de Vall, Vallès Oriental. Dades des del 9-7-2025.
+- Web: <https://marti1999.github.io/Estaci-meteorol-gica/>. Es publica sola amb cada canvi a `main`.
+- HTML, CSS i JavaScript sense dependències ni compilació. Node 20 o superior per als scripts.
+- Textos, comentaris i commits en català.
+- `npm test` abans de cada canvi. `npm run demo && npm run serve` per veure-la amb dades d'exemple, sense clau.
+
+```
+Estació → Weather Underground → GitHub Actions → GitHub Pages → navegador
+                                 ↑ Open-Meteo (previsió i clima)
+Placa de dins → Cloudflare (Worker + D1) ─────────────────────→ navegador, amb contrasenya
+```
+
+El navegador no demana mai res a Weather Underground: les visites no gasten peticions. La previsió sí que la pot tornar a demanar a Open-Meteo si la publicada té més d'una hora.
+
+## Regles que no s'han de trencar
+
+1. **Tot gratis**, sense cap servei que pugui acabar cobrant. I sense cap ordinador encès a casa.
+2. **Màxim 1.500 peticions al dia a Weather Underground**, i 30 per minut. No facis proves contra l'API real si no cal: a `data/raw/` hi ha tots els originals.
+3. **El repositori és públic.** Cap clau, contrasenya ni dada personal en fitxers, commits o registres. Les coordenades de `config.json` són arrodonides expressament.
+4. **`data/raw/` són originals.** Les correccions es calculen a part, i aquests fitxers només els escriu `scripts/update.mjs`.
+5. No facis servir els resums diaris de Weather Underground: porten els errors a dins. Els nostres surten de les lectures, un cop corregides.
+
+## El cicle de cada 11 minuts
+
+GitHub té un horari propi (`schedule`), però aquí no s'ha executat mai. Per això hi ha dues tasques que es criden l'una a l'altra:
+
+1. `update.yml` («Actualitza la web») baixa dades, desa el que calgui, publica la web i llança `rellotge.yml`, encara que alguna cosa hagi fallat.
+2. `rellotge.yml` («Rellotge») fa servir l'entorn de GitHub **`espera`**, que té un *Wait timer* de 10 minuts. GitHub el reté aquest temps sense ocupar cap màquina. Després torna a llançar `update.yml`.
+
+Un «Rellotge» en estat *Waiting* és el normal. Si l'entorn no té temporitzador, el rellotge ho detecta i s'atura, per no fer un bucle sense pausa.
+
+**Si la web no s'actualitza:** mira Actions. Si no hi ha cap «Rellotge» esperant, engega la cadena amb **Actions → Actualitza la web → Run workflow** o amb qualsevol canvi a `main`. Si «Actualitza la web» falla, el registre diu per què; una clau caducada surt com «Weather Underground rebutja la clau».
+
+## Què es fa cada 11 minuts, cada dia i cada setmana
+
+No hi ha tres rellotges. `scripts/update.mjs` s'executa sempre igual i mira què hi falta:
+
+| Quan | Què | Peticions |
+| --- | --- | --- |
+| Cada execució | Lectura actual i totes les d'avui. Van a la web, no al repositori | 2 |
+| La primera després de les 00:20 | Si no existeix el fitxer d'ahir, el baixa i el desa a `data/raw/` | 1 |
+| La primera després de les 3:00, si fa 7 dies o més de l'última revisió | Torna a baixar els últims 30 dies (`scripts/refresh.mjs`) | 30 |
+
+La revisió setmanal existeix perquè Weather Underground de vegades corregeix lectures fins a 30 dies enrere. Si un dia ha canviat, es queda la versió nova, i l'anterior és a l'historial de Git. No s'accepta una versió buida ni una que hagi perdut més d'un 10 % de les lectures d'alguna mesura. Si una petició falla, continua a l'execució següent, durant dos dies com a màxim. `data/refresh.json` diu quan va començar l'última (`started`), què queda (`todo`), quins dies han canviat (`changed`) i quins s'han rebutjat (`kept`). Per forçar-ne una, esborra aquest fitxer.
+
+L'historial i la revisió s'aturen si ja han gastat 800 peticions en 24 hores (`data/usage.json`).
+
+## On són les dades
+
+| Lloc | Contingut | Al repositori? |
+| --- | --- | --- |
+| `data/raw/AAAA-MM-DD.csv` | Lectures originals de cada dia acabat. `m` són els minuts des de mitjanit, hora local | Sí |
+| `data/corrections.json` | Lectures corregides, recalculades a cada execució | Sí |
+| `data/index.json`, `usage.json`, `refresh.json` | Dies que existeixen, peticions gastades i revisió setmanal | Sí |
+| `data/normals.json` | Clima de 1991 a 2020. Es calcula un sol cop | Sí |
+| `site/data/` | El que llegeix la web: `weather.json` i `days/*.csv`, ja corregit | No, es genera |
+| Base de dades D1 de Cloudflare | Lectures de dins de casa | No, i no n'hi ha còpia |
+
+## Lectures errònies
+
+`site/js/clean.js` descarta valors impossibles i salts que tornen de cop al nivell d'abans, per exemple 34 → 50 → 34 °C, ratxes de 300 km/h, pluja sense humitat o sensors encallats. Els substitueix per un valor entre els veïns. Un canvi que es manté, com una tempesta que refresca, es considera real. Si canvies les regles, passa els tests i compara `data/corrections.json` abans i després.
+
+Martí ha confirmat que la pluja del 6-12-2025 (57 mm) i del 14-12-2025 (32 mm) no era real. Han de continuar sortint com a errors.
+
+## Què no és al codi
+
+Si es perdés o es passés a un altre compte, caldria refer això a mà:
+
+**GitHub (Settings)**
+- Repositori públic. Pages i el *Wait timer* només són gratuïts així.
+- Pages → Source: **GitHub Actions**.
+- Environments → `espera` → Wait timer de **10 minuts**.
+- Secrets and variables → Actions → `WU_API_KEY`, de <https://www.wunderground.com/member/api-keys> amb el compte de l'estació.
+
+**Cloudflare**
+- Worker `estaci-meteorol-gica`, connectat a aquest repositori. **Root directory: `interior/worker`**, sense *build command*, i `npx wrangler deploy` com a *deploy command*. Es torna a desplegar amb cada canvi a `main`; el resultat surt als *checks* del commit.
+- Secrets del Worker: `DEVICE_KEY` (la placa) i `VIEW_PASSWORD` (la web).
+- Base de dades D1 `estacio`. Es crea sola, i les taules també.
+
+**Placa:** `interior/placa/src/secrets.h`, que Git ignora, amb el wifi i la mateixa `DEVICE_KEY`.
+
+Els valors dels secrets no es poden tornar a llegir ni a GitHub ni a Cloudflare. Si es perden, se'n posen de nous.
+
+Si canvia l'adreça de la web, cal actualitzar `ALLOWED_ORIGIN` a `interior/worker/wrangler.jsonc`. Si canvia la del Worker, `indoorUrl` a `config.json`.
+
+## Decisions i per què
+
+- **L'exterior a GitHub, l'interior a Cloudflare.** Amb GitHub n'hi ha prou per a un retard d'uns 10 minuts. La placa necessita un lloc on enviar dades, i el de Cloudflare és gratuït. L'exterior s'hi podria passar algun dia.
+- **`cloudflare/` és un pla B sense desplegar.** Donaria dades exteriors gairebé al moment. Només es faria servir si GitHub deixés d'anar bé. Mentre `liveUrl` sigui buit, no fa res.
+- **L'interior demana contrasenya**, perquè les dades de dins poden revelar si hi ha algú a casa. Es canvia amb `PUBLIC_READ`.
+- **API oficial i no *web scraping***, que seria més fràgil.
+- **Disseny:** consistent i discret. Res de franges de color que trenquin la pàgina, i el que és secundari, més avall o plegat. Ha de funcionar en mòbil i ordinador, en clar i fosc.
+- **Contingut:** conclusions ja fetes i curiositats, no només xifres. Els consells no han de ser massa bàsics.
+- **«Com està muntat»** (`#muntatge`, a `site/index.html`) és per explicar-ho a amics. S'ha d'actualitzar si canvia l'arquitectura, però sense noms de secrets ni l'adreça del Worker.
+
+## Abans de tocar la web
+
+- Cada secció ha de tenir sentit en directe i amb «Tria dates», o amagar-se (`per` a `site/js/app.js`).
+- `site/js/readings.js`, `clean.js`, `meteo.js` i `forecast.js` s'executen a GitHub i també al navegador.
+- La tasca fa commits a `main`: fes `git pull --rebase` abans de pujar res.
+- Prova la secció interior sense placa amb `?interior=exemple#interior`.
+
+## Pendent (23-12-2026)
+
+- Ha d'arribar la placa (M5Stack NanoC6 amb sensor ENV III). El programa compila, però no s'ha provat en una placa real. Els passos són a `interior/README.md`.
+- Quan funcioni, treure l'etiqueta «En preparació» de `#muntatge`.
+- Idea per més endavant: fer servir la mateixa placa amb Home Assistant.
