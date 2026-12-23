@@ -6,6 +6,7 @@ import { drawScene } from './scene.js';
 import { mergeLive } from './readings.js';
 import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
+import * as In from './indoor.js';
 
 const $ = (id) => document.getElementById(id);
 const REFRESH = 5 * 60 * 1000;
@@ -131,10 +132,72 @@ function corrections() {
 }
 const curios = () => $('curios').replaceChildren(...I.curiosities(ctx).map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
 
-function draw() { drawScene($('scene'), ctx); day(); history(); }
+const IN_SERIES = [{ ...SERIES[0], names: ['A dins', 'A fora'] }, { ...SERIES[1], names: ['A dins', 'A fora'] }];
+const TOKEN = 'interior-token';
+const inSample = new URLSearchParams(location.search).get('interior') === 'exemple';
+let indoor = null, inCtx = null, inSeries = IN_SERIES[0];
+// Amb el navegador en mode privat estricte, localStorage pot fallar: llavors la contrasenya es demana cada cop.
+const token = {
+  value: null,
+  get() { try { return localStorage.getItem(TOKEN) ?? this.value; } catch { return this.value; } },
+  set(v) { this.value = v; try { if (v) localStorage.setItem(TOKEN, v); else localStorage.removeItem(TOKEN); } catch { /* queda a la memòria */ } },
+};
+
+function inChart() { $('inUnit').textContent = inSeries.unit; dayChart($('inChart'), inCtx.today, ctx.today, inSeries); }
+function inShow(state, note) {
+  $('interior').hidden = $('navIndoor').hidden = false;
+  $('inForm').hidden = state !== 'locked';
+  $('inBody').hidden = state !== 'open';
+  $('inNote').textContent = note;
+}
+function renderIndoor() {
+  if (!indoor) return;
+  inCtx = In.indoorContext(indoor, ctx, inSample ? ctx.now : Date.now());
+  const { cur, diff } = inCtx;
+  inShow(cur ? 'open' : 'empty', In.indoorNote(inCtx));
+  if (!cur) return;
+  const t = In.indoorTip(inCtx);
+  $('inTip').replaceChildren(...(t ? [ico(t.icon), h('h3', '', t.title), h('p', '', t.text)] : []));
+  const card = (label, value, unit, verdict, key) => h('div', 'met', h('div', 'lab', h('span', '', label)), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(inCtx.today, key));
+  $('inMetrics').replaceChildren(
+    card('Temperatura', num(cur.temp), '°C', `${In.tempVerdict(cur.temp)}${isNum(diff) && Math.abs(diff) >= 0.5 ? `. ${num(Math.abs(diff))}° ${diff > 0 ? 'més' : 'menys'} que a fora` : ''}`, 'temp'),
+    card('Humitat', num(cur.hum, 0), '%', In.humVerdict(cur.hum), 'hum'),
+  );
+  inChart();
+}
+
+async function loadIndoor() {
+  if (inSample) { $('inDemo').hidden = false; indoor = In.sampleIndoor(ctx, ctx.now); renderIndoor(); return; }
+  if (!data.indoorUrl) return;
+  const since = indoor?.points.at(-1)?.[0] ?? 0;
+  try {
+    const saved = token.get();
+    const res = await fetch(`${data.indoorUrl}/v1/readings?sensor=interior&since=${since}`, { headers: saved ? { Authorization: `Bearer ${saved}` } : {}, signal: AbortSignal.timeout(20000) });
+    if (res.status === 401) { token.set(null); indoor = null; inShow('locked', 'Aquesta part és privada.'); return; }
+    if (!res.ok) throw new Error(`Interior: HTTP ${res.status}`);
+    indoor = In.mergeIndoor(indoor, await res.json(), data.station.tz);
+    renderIndoor();
+  } catch (e) {
+    console.warn(e);
+    if (!indoor) inShow('error', 'Ara mateix no es poden carregar les dades de dins. Es tornarà a provar d’aquí a uns minuts.');
+  }
+}
+$('inForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const button = $('inForm').querySelector('button');
+  button.disabled = true;
+  try {
+    const res = await fetch(`${data.indoorUrl}/v1/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('inPass').value }), signal: AbortSignal.timeout(20000) });
+    if (res.ok) { token.set((await res.json()).token); $('inPass').value = ''; await loadIndoor(); }
+    else $('inNote').textContent = res.status === 401 ? 'La contrasenya no és correcta.' : res.status === 429 ? 'Massa intents. Torna-ho a provar d’aquí a una hora.' : 'Ara mateix no es pot entrar. Torna-ho a provar més tard.';
+  } catch { $('inNote').textContent = 'No hi ha connexió. Torna-ho a provar.'; }
+  button.disabled = false;
+});
+
+function draw() { drawScene($('scene'), ctx); day(); history(); if (inCtx?.cur && indoor) inChart(); }
 function render() {
   ctx = I.buildContext(data, data.demo ? data.generatedAt : Date.now());
-  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); draw();
+  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); draw(); renderIndoor();
 }
 
 async function load() {
@@ -149,7 +212,7 @@ async function load() {
   }
   if (!data) return;
   render();
-  if (!data.demo) await refresh();
+  await Promise.all([data.demo ? null : refresh(), loadIndoor()]);
 }
 
 const FORECAST_AGE = 60 * 60 * 1000;
@@ -172,6 +235,7 @@ async function refresh() {
 }
 
 pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
+pills($('inSeries'), IN_SERIES.map((s) => [s, s.name]), inSeries, (s) => { inSeries = s; if (inCtx) inChart(); });
 pills($('ranges'), RANGES, range, (r) => { range = r; if (ctx) history(); });
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });

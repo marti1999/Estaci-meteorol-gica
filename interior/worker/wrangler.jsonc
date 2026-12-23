@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "estacio-interior",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "TZ_NAME": "Europe/Madrid",
+    "ALLOWED_ORIGIN": "https://marti1999.github.io",
+    // "si" deixa veure l'interior a tothom, sense contrasenya.
+    "PUBLIC_READ": "no"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "estacio" }]
+}

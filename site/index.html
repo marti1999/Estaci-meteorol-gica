@@ -28,12 +28,29 @@
   </div>
 </header>
 <nav class="nav" aria-label="Seccions"><div class="wrap scroll">
-  <a href="#conclusions">Conclusions</a><a href="#ara">Ara</a><a href="#grafic">Avui i ahir</a><a href="#previsio">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a>
+  <a href="#conclusions">Conclusions</a><a href="#ara">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic">Avui i ahir</a><a href="#previsio">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a>
 </div></nav>
 <main>
   <section class="wrap sec" id="conclusions"><h2>Què has de saber</h2><div id="insights" class="insights"></div></section>
   <section class="band sun" id="moment"><div class="wrap"><h2>És bon moment per…</h2><ul id="activities" class="acts"></ul></div></section>
   <section class="wrap sec" id="ara"><h2>Ara mateix</h2><div id="metrics" class="metrics"></div></section>
+  <section class="wrap sec" id="interior" hidden>
+    <h2>A casa</h2>
+    <p id="inDemo" class="demo" hidden>Dades simulades: la placa encara no està connectada</p>
+    <p id="inNote" class="lead" role="status"></p>
+    <form id="inForm" class="lock" hidden>
+      <label for="inPass">Contrasenya</label>
+      <input id="inPass" type="password" autocomplete="current-password" required>
+      <button type="submit">Entra</button>
+    </form>
+    <div id="inBody" hidden>
+      <article id="inTip" class="ins intip"></article>
+      <div id="inMetrics" class="metrics two"></div>
+      <div class="head"><h3>Avui, a dins i a fora</h3><div class="pills" id="inSeries" role="group" aria-label="Mesura de l’interior"></div></div>
+      <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span><span id="inUnit"></span></p>
+      <svg id="inChart" class="chart" tabindex="0" role="img"></svg>
+    </div>
+  </section>
   <section class="wrap sec" id="grafic">
     <div class="head"><h2>Avui comparat amb ahir</h2>
       <div class="pills" id="series" role="group" aria-label="Mesura"></div></div>

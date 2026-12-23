@@ -50,6 +50,12 @@ a{color:inherit;text-underline-offset:3px}
 .met .ver{font-weight:500}.met svg.spark{width:100%;height:40px;margin-top:12px;overflow:visible}
 .compass{width:52px;height:52px;margin:-2px -4px -30px 0}
 
+.metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#inBody .head{margin-top:28px}#inBody h3{margin-top:0}.intip{margin-top:22px}.intip:empty{display:none}
+.lock{display:grid;grid-template-columns:minmax(0,280px) auto;gap:6px 10px;justify-content:start;margin-top:18px}.lock label{grid-column:1/-1;font-weight:500}
+.lock input{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--yday);border-radius:10px;background:var(--bg);color:var(--ink)}
+.lock button{font:600 16px/1 Figtree,system-ui,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--deep);color:#fff;cursor:pointer}
+
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills button{font:500 15px/1 Figtree,system-ui,sans-serif;min-height:44px;padding:0 15px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer}

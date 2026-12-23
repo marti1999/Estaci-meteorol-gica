@@ -50,3 +50,7 @@ GitHub no garanteix l'horari de les tasques. La carpeta `cloudflare/` és un pet
 2. Posa l'adreça que et doni (`https://….workers.dev`) a `liveUrl`, dins de `config.json`.
 
 Si el servei no respon, la web mostra les últimes dades publicades per GitHub.
+
+## Temperatura interior
+
+La carpeta `interior/` té el servei de Cloudflare i el programa de la placa que mesura dins de casa. Els passos són a [interior/README.md](interior/README.md).

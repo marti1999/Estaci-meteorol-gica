@@ -3,3 +3,5 @@ node_modules/
 site/data/weather.json
 .dev.vars
 .wrangler/
+interior/placa/src/secrets.h
+.pio/

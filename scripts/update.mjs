@@ -107,7 +107,7 @@ async function main() {
     console.log(`${get.count} peticions, ${pending} dies pendents. Incidències corregides: ${JSON.stringify(by)}`);
   }
   await mkdir(new URL('site/data/', root), { recursive: true });
-  await writeFile(new URL('site/data/weather.json', root), JSON.stringify({ station, liveUrl: config.liveUrl || null, ...out }));
+  await writeFile(new URL('site/data/weather.json', root), JSON.stringify({ station, liveUrl: config.liveUrl || null, indoorUrl: config.indoorUrl || null, ...out }));
   console.log(`Fet: ${out.points.length} punts, ${out.daily.length} dies d’historial.`);
 }
 

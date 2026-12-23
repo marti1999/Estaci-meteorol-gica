@@ -1,0 +1,84 @@
+// L'interior de casa: lectures de la placa i conclusions. Funcions pures, sense DOM.
+import { isNum, localParts, addDays, absHumidity } from './meteo.js';
+import { num, deg, clock } from './format.js';
+
+const STALE_MIN = 20; // la placa envia cada 5 minuts
+const STEP = 5;
+
+/** Afegeix al que ja hi havia el que acaba d'arribar, i només guarda ahir i avui. */
+export function mergeIndoor(prev, next, tz) {
+  const floor = addDays(localParts(next.now * 1000, tz).date, -1);
+  const points = [...new Map([...(prev?.points ?? []), ...next.points].map((p) => [p[0], p])).values()]
+    .filter((p) => localParts(p[0] * 1000, tz).date >= floor).sort((a, b) => a[0] - b[0]);
+  return { ...next, points };
+}
+
+/** Mitjana de cada 5 minuts, amb el mateix format que els punts de l'exterior. */
+export function toSeries(points, tz) {
+  const by = new Map();
+  for (const [t, temp, hum] of points) {
+    const { date, minute } = localParts(t * 1000, tz);
+    const m = Math.floor(minute / STEP) * STEP, k = `${date} ${m}`;
+    if (!by.has(k)) by.set(k, { d: date, m, temp: [], hum: [] });
+    const b = by.get(k);
+    if (isNum(temp)) b.temp.push(temp);
+    if (isNum(hum)) b.hum.push(hum);
+  }
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  return [...by.values()].map((b) => ({ ...b, temp: mean(b.temp), hum: mean(b.hum) }));
+}
+
+export function indoorContext(raw, out, nowMs) {
+  const series = toSeries(raw.points, out.st.tz);
+  const today = series.filter((p) => p.d === out.date);
+  const cur = raw.latest;
+  const ageMin = cur ? (nowMs - cur.t * 1000) / 6e4 : Infinity;
+  return {
+    cur, today, yesterday: series.filter((p) => p.d === addDays(out.date, -1)), daily: raw.daily, ageMin, stale: ageMin > STALE_MIN,
+    day: raw.daily.find((d) => d.d === out.date) ?? null, out,
+    diff: cur && isNum(cur.temp) && isNum(out.cur.temp) && !out.stale ? cur.temp - out.cur.temp : null,
+  };
+}
+
+export const tempVerdict = (t) => (!isNum(t) ? 'Sense dades' : t < 17 ? 'Fa fred' : t < 19 ? 'Fresca' : t <= 24 ? 'Confortable' : t <= 27 ? 'Calorosa' : 'Fa massa calor');
+export const humVerdict = (h) => (!isNum(h) ? 'Sense dades' : h < 30 ? 'Aire massa sec' : h < 40 ? 'Una mica seca' : h <= 60 ? 'Nivell ideal' : h <= 70 ? 'Una mica alta' : 'Massa humitat');
+
+/** Un sol consell: el que més convé ara mateix. */
+export function indoorTip(c) {
+  const { cur, diff, out } = c;
+  if (!cur || c.stale) return null;
+  const raining = (out.cur.rate ?? 0) > 0;
+  const d = isNum(diff) ? num(Math.abs(diff)) : null;
+  if (isNum(diff) && cur.temp >= 25 && diff >= 2) {
+    return raining ? { icon: 'rain', title: `A fora s’hi està ${d}° més fresc, però plou`, text: 'Quan pari, obre les finestres i la casa es refrescarà.' }
+      : { icon: 'window', title: `Obre les finestres: a fora s’hi està ${d}° més fresc`, text: 'És la manera més ràpida de refrescar la casa.' };
+  }
+  if (isNum(diff) && cur.temp >= 24 && diff <= -2) return { icon: 'sun', title: 'Tanca finestres i persianes', text: `A fora fa ${d}° més. Si obres, entrarà la calor.` };
+  if (isNum(cur.hum) && cur.hum > 60) {
+    const dryer = !out.stale && isNum(cur.temp) && isNum(out.cur.temp) && isNum(out.cur.hum) && absHumidity(out.cur.temp, out.cur.hum) < absHumidity(cur.temp, cur.hum) - 1;
+    return dryer ? { icon: 'window', title: 'Ventila 10 minuts per treure humitat', text: `A dins hi ha un ${num(cur.hum, 0)} % d’humitat, i l’aire de fora en porta menys.` }
+      : { icon: 'drop', title: 'Humitat alta a dins', text: 'Ventilar ara no ajudaria, perquè l’aire de fora també és humit. Un deshumidificador sí.' };
+  }
+  if (isNum(cur.hum) && cur.hum < 30) return { icon: 'drop', title: 'L’aire de casa és molt sec', text: 'La calefacció l’asseca. Un humidificador o roba estesa a dins ajuden.' };
+  if (isNum(cur.temp) && cur.temp < 17) return { icon: 'shirt', title: 'La casa s’ha refredat', text: `A dins hi ha ${deg(cur.temp)}, per sota del que és confortable.` };
+  return { icon: 'thermo', title: 'A casa s’hi està bé', text: isNum(diff) && Math.abs(diff) >= 1 ? `A dins hi ha ${d}° ${diff > 0 ? 'més' : 'menys'} que a fora.` : 'No cal fer res.' };
+}
+
+export function indoorNote(c) {
+  if (!c.cur) return 'La placa encara no ha enviat cap lectura.';
+  if (c.stale) return `La placa no envia dades des de fa ${c.ageMin < 120 ? `${num(c.ageMin, 0)} minuts` : c.ageMin < 2880 ? `${num(c.ageMin / 60, 0)} hores` : `${num(c.ageMin / 1440, 0)} dies`}. Comprova que estigui endollada i tingui wifi.`;
+  const at = localParts(c.cur.t * 1000, c.out.st.tz).minute;
+  return `Última lectura a les ${clock(at)}.${isNum(c.day?.tmin) ? ` Avui: mínima ${deg(c.day.tmin)}, màxima ${deg(c.day.tmax)}.` : ''}`;
+}
+
+/** Dades simulades per veure la secció sense la placa (?interior=exemple). */
+export function sampleIndoor(out, nowMs) {
+  const now = Math.floor(nowMs / 1000);
+  const points = [];
+  for (let t = now - (now % 60) - (out.minute + 1440) * 60; t <= now; t += 60) {
+    const h = localParts(t * 1000, out.st.tz).minute / 60;
+    points.push([t, 20 + 1.2 * Math.sin(((h - 12) / 24) * 2 * Math.PI) + 0.15 * Math.sin(t / 700), 48 + 4 * Math.sin(h / 3)]);
+  }
+  const last = points.at(-1), temps = points.filter((p) => localParts(p[0] * 1000, out.st.tz).date === out.date).map((p) => p[1]);
+  return { now, latest: { t: last[0], temp: last[1], hum: last[2] }, points, daily: [{ d: out.date, tmin: Math.min(...temps), tmax: Math.max(...temps) }] };
+}

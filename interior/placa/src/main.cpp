@@ -1,0 +1,208 @@
+// Temperatura i humitat interiors: M5Stack NanoC6 + unitat ENV III (sensor SHT30, port Grove).
+// Mesura cada minut i ho envia cada 5. Si no hi ha connexió, ho desa a la flash i ho envia quan torna.
+#include <Arduino.h>
+#include <HTTPClient.h>
+#include <LittleFS.h>
+#include <NetworkClientSecure.h>
+#include <WiFi.h>
+#include <Wire.h>
+#include <esp_task_wdt.h>
+#include <vector>
+#include "secrets.h"
+
+constexpr uint32_t MEASURE_EVERY = 60, SEND_EVERY = 300;  // segons
+constexpr uint32_t OFFLINE_RESTART = 3600;                // sense enviar res durant 1 h: reinicia
+constexpr size_t RAM_MAX = 1000;                          // més de 16 h, si encara no sap l'hora
+constexpr size_t FLASH_MAX = 7 * 1440;                    // 7 dies
+constexpr size_t BATCH = 240;
+constexpr time_t VALID_TIME = 1767225600;  // 1-1-2026: abans d'això el rellotge no està posat
+constexpr uint8_t SHT30 = 0x44, PIN_SDA = 2, PIN_SCL = 1, PIN_LED = 7;
+const char *QUEUE = "/cua.bin", *QUEUE_TMP = "/cua.tmp";
+
+struct Reading {  // 8 bytes, tal com es desa a la flash
+  uint32_t t;     // hora real; a la RAM, segons des que s'ha engegat
+  int16_t temp;   // centèsimes de grau
+  uint16_t hum;   // centèsimes de %
+};
+static_assert(sizeof(Reading) == 8);
+
+std::vector<Reading> ram;
+uint32_t nextMeasure = 0, nextSend = 20, lastOk = 0;
+bool sensorOk = false;
+
+uint32_t uptime() { return esp_timer_get_time() / 1000000; }
+bool timeKnown() { return time(nullptr) > VALID_TIME; }
+
+uint8_t crc8(const uint8_t *p) {
+  uint8_t crc = 0xFF;
+  for (int i = 0; i < 2; i++) {
+    crc ^= p[i];
+    for (int b = 0; b < 8; b++) crc = crc & 0x80 ? (crc << 1) ^ 0x31 : crc << 1;
+  }
+  return crc;
+}
+
+bool readOnce(float &temp, float &hum) {
+  Wire.beginTransmission(SHT30);
+  Wire.write(0x24);  // una mesura, precisió alta
+  Wire.write(0x00);
+  if (Wire.endTransmission() != 0) return false;
+  delay(20);
+  uint8_t b[6];
+  if (Wire.requestFrom(SHT30, (uint8_t)6) != 6) return false;
+  for (uint8_t &x : b) x = Wire.read();
+  if (crc8(b) != b[2] || crc8(b + 3) != b[5]) return false;
+  temp = -45 + 175.0f * ((b[0] << 8) | b[1]) / 65535;
+  hum = 100.0f * ((b[3] << 8) | b[4]) / 65535;
+  return true;
+}
+
+float middle(float a, float b, float c) { return max(min(a, b), min(max(a, b), c)); }
+
+/** Tres mesures i es queda la del mig: una lectura estranya no hi passa. */
+void measure() {
+  float t[3], h[3];
+  sensorOk = true;
+  for (int i = 0; i < 3 && sensorOk; i++) {
+    sensorOk = readOnce(t[i], h[i]) || (delay(50), readOnce(t[i], h[i]));
+    delay(50);
+  }
+  if (!sensorOk) {
+    Serial.println("El sensor no respon: revisa el cable");
+    return;
+  }
+  Reading r{uptime(), (int16_t)lroundf(middle(t[0], t[1], t[2]) * 100), (uint16_t)lroundf(middle(h[0], h[1], h[2]) * 100)};
+  if (ram.size() >= RAM_MAX) ram.erase(ram.begin());
+  ram.push_back(r);
+  Serial.printf("%.2f C, %.1f %%\n", r.temp / 100.0, r.hum / 100.0);
+}
+
+/** Treu les lectures més antigues de la cua de la flash. */
+bool dropFirst(size_t count) {
+  File in = LittleFS.open(QUEUE, "r");
+  if (!in) return false;
+  if (count * sizeof(Reading) >= in.size()) {
+    in.close();
+    return LittleFS.remove(QUEUE);
+  }
+  in.seek(count * sizeof(Reading));
+  File out = LittleFS.open(QUEUE_TMP, "w");
+  uint8_t buf[512];
+  bool ok = (bool)out;
+  while (ok && in.available()) {
+    size_t n = in.read(buf, sizeof buf);
+    ok = n > 0 && out.write(buf, n) == n;
+  }
+  in.close();
+  out.close();
+  return ok && LittleFS.rename(QUEUE_TMP, QUEUE);
+}
+
+size_t queued() {
+  File f = LittleFS.open(QUEUE, "r");
+  return f ? f.size() / sizeof(Reading) : 0;
+}
+
+/** Passa la RAM a la flash. Les que es queden a la RAM es tornen a provar després. */
+void flushToFlash() {
+  if (ram.empty()) return;
+  if (queued() + ram.size() > FLASH_MAX) dropFirst(1440);
+  File f = LittleFS.open(QUEUE, "a");
+  if (!f) return;
+  size_t bytes = ram.size() * sizeof(Reading);
+  if (f.write((const uint8_t *)ram.data(), bytes) == bytes) ram.clear();
+}
+
+bool post(const Reading *r, size_t count) {
+  String body = "{\"sensor\":\"interior\",\"readings\":[";
+  body.reserve(40 + count * 28);
+  char item[40];
+  for (size_t i = 0; i < count; i++) {
+    snprintf(item, sizeof item, "%s[%lu,%.2f,%.2f]", i ? "," : "", (unsigned long)r[i].t, r[i].temp / 100.0, r[i].hum / 100.0);
+    body += item;
+  }
+  body += "]}";
+  NetworkClientSecure client;
+  client.useBuiltinCACertBundle();  // comprova que parla de debò amb Cloudflare
+  client.setHandshakeTimeout(15);
+  HTTPClient http;
+  http.setConnectTimeout(10000);
+  http.setTimeout(15000);
+  if (!http.begin(client, API_URL)) return false;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Authorization", "Bearer " DEVICE_KEY);
+  int code = http.POST(body);
+  http.end();
+  Serial.printf("Enviades %u lectures: %d%s\n", (unsigned)count, code, code == 401 ? " (la clau no coincideix)" : "");
+  return code == 200;
+}
+
+void send() {
+  if (!timeKnown()) return;  // sense hora no es pot dir de quan és cada lectura: esperen a la RAM
+  uint32_t boot = time(nullptr) - uptime();
+  std::vector<Reading> now = ram;
+  for (Reading &r : now) r.t += boot;
+
+  bool online = WiFi.status() == WL_CONNECTED;
+  if (online && queued() == 0) {
+    bool ok = true;
+    for (size_t i = 0; ok && i < now.size(); i += BATCH) {
+      ok = post(&now[i], min(BATCH, now.size() - i));
+      esp_task_wdt_reset();
+    }
+    if (ok) {
+      ram.clear();
+      lastOk = uptime();
+      return;
+    }
+  }
+  // Res a la flash fins que falla un enviament: així no es gasta.
+  ram.swap(now);
+  flushToFlash();
+  if (!ram.empty()) {  // la flash ha fallat: torna a l'hora relativa
+    for (Reading &r : ram) r.t -= boot;
+  }
+  while (online && queued() > 0) {
+    std::vector<Reading> batch(min(BATCH, queued()));
+    File f = LittleFS.open(QUEUE, "r");
+    size_t bytes = batch.size() * sizeof(Reading);
+    bool ok = f && f.read((uint8_t *)batch.data(), bytes) == bytes;
+    f.close();
+    if (!ok || !post(batch.data(), batch.size()) || !dropFirst(batch.size())) break;
+    lastOk = uptime();
+    esp_task_wdt_reset();
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_LED, OUTPUT);
+  Wire.begin(PIN_SDA, PIN_SCL);
+  if (!LittleFS.begin(true)) Serial.println("La flash no respon");
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
+  esp_task_wdt_config_t wdt = {.timeout_ms = 90000, .idle_core_mask = 0, .trigger_panic = true};
+  if (esp_task_wdt_reconfigure(&wdt) != ESP_OK) esp_task_wdt_init(&wdt);
+  esp_task_wdt_add(nullptr);
+}
+
+void loop() {
+  esp_task_wdt_reset();
+  uint32_t now = uptime();
+  if (now >= nextMeasure) {
+    nextMeasure = now + MEASURE_EVERY;
+    measure();
+  }
+  if (now >= nextSend) {
+    nextSend = now + SEND_EVERY;
+    send();
+  }
+  // Reiniciar arregla un wifi encallat. El rellotge continua, i el que hi ha pendent ja és a la flash.
+  if (now - lastOk > OFFLINE_RESTART && timeKnown() && ram.empty()) ESP.restart();
+  // Llum: apagat, tot bé; parpelleig lent, sense connexió; ràpid, el sensor no respon.
+  uint32_t blink = !sensorOk ? 200 : (WiFi.status() != WL_CONNECTED || (lastOk == 0 && now > 60)) ? 1000 : 0;
+  digitalWrite(PIN_LED, blink && (millis() / blink) % 2);
+  delay(50);
+}

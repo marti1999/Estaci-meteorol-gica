@@ -74,6 +74,7 @@ function axis(svg, ticks, y, W, left, dig) {
 export function dayChart(svg, today, yesterday, s) {
   clear(svg);
   const W = svg.clientWidth, H = svg.clientHeight;
+  const [nameA, nameB] = s.names ?? ['Avui', 'Ahir'];
   const pull = (a) => a.map((p) => [p.m, p[s.key]]);
   const A = pull(today), B = pull(yesterday);
   const all = [...A, ...B].map((p) => p[1]).filter(isNum);
@@ -94,14 +95,14 @@ export function dayChart(svg, today, yesterday, s) {
     const label = el('text', { x: x(last[0]) + (flip ? -10 : 10), y: y(last[1]) - 10, 'text-anchor': flip ? 'end' : 'start', style: 'fill:var(--ink);font-weight:600;font-size:15px;paint-order:stroke;stroke:var(--bg);stroke-width:4px' }, `${num(last[1])} ${s.unit}`);
     svg.append(label);
   }
-  svg.setAttribute('aria-label', `${s.name} d’avui i d’ahir.${last ? ` Últim valor: ${num(last[1])} ${s.unit}.` : ''} Fes servir les fletxes per recórrer-lo.`);
+  svg.setAttribute('aria-label', `${s.names ? `${s.name}: ${nameA.toLowerCase()} i ${nameB.toLowerCase()}, avui` : `${s.name} d’avui i d’ahir`}.${last ? ` Últim valor: ${num(last[1])} ${s.unit}.` : ''} Fes servir les fletxes per recórrer-lo.`);
   const hair = el('line', { y1: T, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
   svg.append(hair);
   const slots = Array.from({ length: 97 }, (_, i) => i * 15);
   const near = (a, m) => a.reduce((p, q) => (isNum(q[1]) && Math.abs(q[0] - m) <= 10 && (!p || Math.abs(q[0] - m) < Math.abs(p[0] - m)) ? q : p), null);
   interact(svg, slots.length, (i) => x(slots[i]), (i) => {
     const a = near(A, slots[i]), c = near(B, slots[i]);
-    return `${clock(slots[i])}\nAvui: ${a ? `${num(a[1])} ${s.unit}` : '–'}\nAhir: ${c ? `${num(c[1])} ${s.unit}` : '–'}`;
+    return `${clock(slots[i])}\n${nameA}: ${a ? `${num(a[1])} ${s.unit}` : '–'}\n${nameB}: ${c ? `${num(c[1])} ${s.unit}` : '–'}`;
   }, (i) => {
     if (i === null) hair.setAttribute('visibility', 'hidden');
     else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(slots[i])); hair.setAttribute('x2', x(slots[i])); }

@@ -1,0 +1,13 @@
+{
+  "name": "estacio-interior",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "4.174.0" },
+  "cloudflare": {
+    "bindings": {
+      "DEVICE_KEY": { "description": "Clau de la placa. Inventa-te-la: 30 caràcters o més, a l'atzar. Desa-la, que la necessitaràs per configurar la placa." },
+      "VIEW_PASSWORD": { "description": "Contrasenya per veure l'interior a la web. 10 caràcters o més." }
+    }
+  }
+}
