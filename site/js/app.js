@@ -280,27 +280,27 @@ const INFO = {
   solar: 'La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.',
   kwh: 'És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar.',
 };
-/** Botó amb l'explicació d'una mesura: s'obre passant-hi el ratolí, tocant-lo o amb el teclat. `area` és on també val el ratolí. */
-function infoButton(key, name, area) {
-  const b = h('button', 'info', ico('info'));
+/** Botó amb l'explicació d'una mesura: s'obre passant-hi el ratolí, tocant-lo o amb el teclat. */
+function infoButton(key, name) {
+  const b = h('button', 'why', ico('info'));
   b.type = 'button'; b.setAttribute('aria-label', `${name}: ${INFO[key].replaceAll('\n\n', ' ')}`);
   const open = () => { const q = b.getBoundingClientRect(); showTip(INFO[key], q.left + q.width / 2, q.top + 8, true); };
-  area.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(); });
-  area.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(); });
+  b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
   b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); open(); }; // dins d'una fila, no la plega ni la desplega
   b.onfocus = () => { if (b.matches(':focus-visible')) open(); };
   b.onblur = hideTip;
   b.onkeydown = (e) => { if (e.key === 'Escape') hideTip(); };
   return b;
 }
-for (const n of document.querySelectorAll('[data-info]')) n.append(infoButton(n.dataset.info, n.textContent, n));
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.info, .chart')) hideTip(); });
+for (const n of document.querySelectorAll('[data-info]')) n.append(infoButton(n.dataset.info, n.textContent));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.why, .chart')) hideTip(); });
 let shown = null; // les barres que es veuen ara a l'historial
 for (const o of MORE) {
   const svg = el('svg', { class: 'chart', tabindex: 0, role: 'img' });
   const sum = h('span', 'sum'), key = h('p', 'legend', ...o.keys.map(([mark, text, color]) => { const c = h('i', `k ${mark}`); c.style.background = color ?? o.color; return h('span', '', c, text); }));
   const title = h('b', '', o.name);
-  title.append(infoButton(o.info, o.name, title));
+  title.append(infoButton(o.info, o.name));
   const box = h('details', '', h('summary', '', ico('next'), title, sum, h('span', 'mini')), key, svg);
   o.paint = () => { if (box.open && shown) o.draw(svg, shown.bars, o, shown.pick); };
   o.refresh = () => {

@@ -91,10 +91,10 @@ a{color:inherit;text-underline-offset:3px}
 details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:500}
 .tbl{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}thead th{position:sticky;top:0;background:var(--bg)}
 .k.point{width:10px;height:10px;border-radius:50%}.k.wick{width:10px;height:14px;border-radius:0;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 0 0/100% 2px no-repeat}
-.info{display:inline-grid;place-items:center;width:32px;height:32px;margin:-8px 0 -8px 2px;padding:0;border:0;border-radius:50%;background:none;color:var(--soft);vertical-align:middle;cursor:help}.info .ic{width:18px;height:18px}.info:hover{color:var(--ink)}
+.why{display:inline-grid;place-items:center;width:32px;height:32px;margin:-8px 0 -8px 2px;padding:0;border:0;border-radius:50%;background:none;color:var(--soft);vertical-align:middle;cursor:help}.why .ic{width:18px;height:18px}.why:hover{color:var(--ink)}
 .tip.wide{max-width:min(320px,calc(100vw - 16px));padding:12px 14px;font-size:15px}
 .more{margin-top:8px}.more details{margin:0;border-bottom:1px solid var(--line)}.more summary{display:grid;grid-template-columns:18px minmax(0,270px) minmax(0,1fr) 180px;align-items:center;gap:12px;min-height:60px;list-style:none}.more summary::-webkit-details-marker{display:none}
-.more summary>.ic{width:18px;height:18px;color:var(--soft);transition:transform .15s}.more [open]>summary>.ic{transform:rotate(90deg)}.more b{font-weight:600;display:flex;align-items:center;justify-self:start}.more .info{flex:none}.more .sum{color:var(--soft)}.more .spark{width:100%;height:30px;overflow:visible}.more [open] .spark{visibility:hidden}
+.more summary>.ic{width:18px;height:18px;color:var(--soft);transition:transform .15s}.more [open]>summary>.ic{transform:rotate(90deg)}.more b{font-weight:600;display:flex;align-items:center;justify-self:start}.more .why{flex:none}.more .sum{color:var(--soft)}.more .spark{width:100%;height:30px;overflow:visible}.more [open] .spark{visibility:hidden}
 .more .legend{margin-top:0}.more .chart{height:200px;margin-bottom:18px}.k.pale{opacity:.35}
 #histRows td{white-space:nowrap}
 .recs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 32px;margin-top:22px}
