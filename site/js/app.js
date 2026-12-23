@@ -15,6 +15,7 @@ const REFRESH = 5 * 60 * 1000;
 const SERIES = [
   { key: 'temp', name: 'Temperatura', unit: '°C' }, { key: 'hum', name: 'Humitat', unit: '%' }, { key: 'wind', name: 'Vent', unit: 'km/h', zero: true, min: 5 },
   { key: 'press', name: 'Pressió', unit: 'hPa' }, { key: 'rain', name: 'Pluja', unit: 'mm', zero: true }, { key: 'solar', name: 'Sol', unit: 'W/m²', zero: true, min: 100 },
+  { key: 'uv', name: 'Índex UV', unit: 'UV', zero: true, min: 3 }, { key: 'dew', name: 'Punt de rosada', unit: '°C' },
 ];
 const RANGES = [[30, '30 dies'], [90, '90 dies'], [365, '1 any'], [Infinity, 'Tot']];
 let data, ctx, series = SERIES[0], range = 30;
@@ -63,11 +64,27 @@ function compass(dir) {
   s.append(el('circle', { cx: 26, cy: 26, r: 22, fill: 'none', stroke: 'var(--line)', 'stroke-width': 3 }), el('path', { d: 'M26 36 20 12 26 16 32 12Z', fill: 'var(--today)', transform: `rotate(${dir} 26 26)` }));
   return s;
 }
-const metric = (points, gap) => (label, value, unit, verdict, key, zero, extra) => h('div', 'met', h('div', 'lab', h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(points, key, zero, gap));
+/** Tria la mesura de la comparació i hi porta la pàgina. */
+function showSeries(key) {
+  const i = SERIES.findIndex((s) => s.key === key), pill = $('series').children[i];
+  pill.click();
+  pill.focus({ preventScroll: true });
+  $('grafic').scrollIntoView();
+}
+/** Nom de la targeta com a botó: tota la targeta obre el gràfic de la seva mesura. */
+function opener(label, key) {
+  const b = h('button', 'obre', label, ico('next'));
+  b.type = 'button'; b.title = 'Mostra’n el gràfic';
+  b.onclick = () => showSeries(key);
+  return b;
+}
+const CHART_OF = { solar: 'uv' }; // la targeta de l'índex UV té el sol a la miniatura
+/** Targetes d'una mesura. Amb `opens`, porten al gràfic comparat. */
+const metric = (points, gap, opens) => (label, value, unit, verdict, key, zero, extra) => h('div', opens ? 'met link' : 'met', h('div', 'lab', opens ? opener(label, CHART_OF[key] ?? key) : h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(points, key, zero, gap));
 function metrics() {
   if (per) { periodMetrics(); return; }
   const { cur, today } = ctx, v = I.verdicts(ctx);
-  const card = metric(today);
+  const card = metric(today, undefined, true);
   $('metrics').replaceChildren(
     card('Humitat', num(cur.hum, 0), '%', v.hum, 'hum'),
     card('Vent', num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
@@ -134,7 +151,7 @@ function periodHero() {
 function periodMetrics() {
   const { sum, single, points: pts, rows, n } = per;
   const src = single ? pts : rows.map((r) => ({ ...r, m: (daysBetween(per.from, r.d) / (n - 1)) * 1440 }));
-  const card = metric(src, single ? 45 : (1440 / (n - 1)) * 1.5);
+  const card = metric(src, single ? 45 : (1440 / (n - 1)) * 1.5, true);
   const span = (k, unit, digits = 0) => {
     const v = src.map((p) => p[k]).filter(isNum);
     return v.length ? `${single ? 'Entre' : 'Mitjanes diàries, entre'} ${num(Math.min(...v), digits)} i ${num(Math.max(...v), digits)}${unit}` : 'Sense lectures';
@@ -150,7 +167,7 @@ function periodMetrics() {
   );
 }
 
-const DAILY_UNIT = { temp: '°C, mitjana de cada dia', hum: '%, mitjana de cada dia', wind: 'km/h, mitjana de cada dia', press: 'hPa, mitjana de cada dia', rain: 'mm acumulats', solar: 'W/m², màxim de cada dia' };
+const DAILY_UNIT = { temp: '°C, mitjana de cada dia', hum: '%, mitjana de cada dia', wind: 'km/h, mitjana de cada dia', press: 'hPa, mitjana de cada dia', rain: 'mm acumulats', solar: 'W/m², màxim de cada dia', uv: 'UV, màxim de cada dia', dew: '°C, mitjana de cada dia' };
 function periodChart() {
   const { single, before, from, n } = per;
   const has = single ? per.prevPoints.length : per.prev.length;

@@ -80,6 +80,9 @@ a{color:inherit;text-underline-offset:3px}
 .met .lab{display:flex;justify-content:space-between;color:var(--soft);font-weight:500}
 .met .val{font-size:38px;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin-top:4px}.met .val small{font-size:17px;font-weight:500;letter-spacing:0;margin-left:4px}
 .met .ver{font-weight:500}.met svg.spark{width:100%;height:40px;margin-top:12px;overflow:visible}
+.met.link{position:relative;transition:background-color .15s}.met.link:hover{background:color-mix(in srgb,var(--panel),var(--rain) 9%)}.met.link:active{background:color-mix(in srgb,var(--panel),var(--rain) 16%)}
+.obre{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.obre::after{content:"";position:absolute;inset:0;border-radius:16px}.obre .ic{width:14px;height:14px}
+.obre:focus-visible{outline:0}.obre:focus-visible::after{outline:3px solid var(--rain);outline-offset:2px}
 .compass{width:52px;height:52px;margin:-2px -4px -30px 0}
 
 .metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
