@@ -73,7 +73,6 @@ export function clearSky(altitude) {
 }
 
 const satVapour = (t) => 6.112 * Math.exp((17.62 * t) / (243.12 + t));
-export const vapourDeficit = (t, h) => (satVapour(t) * (1 - h / 100)) / 10; // kPa
 export const absHumidity = (t, h) => (216.7 * satVapour(t) * (h / 100)) / (273.15 + t); // g/m³
 export const soundSpeed = (t) => 331.3 * Math.sqrt(1 + t / 273.15) * 3.6; // km/h
 /** Punt d'ebullició de l'aigua amb la pressió reduïda al nivell del mar. */

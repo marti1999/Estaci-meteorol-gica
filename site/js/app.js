@@ -54,7 +54,7 @@ function insights() {
 function activities() {
   const a = per ? [] : I.activities(ctx);
   $('moment').hidden = !a.length;
-  $('activities').replaceChildren(...a.map((x) => h('li', '', ico(x.icon), h('strong', '', x.name), h('em', '', ['Ara no', 'Regular', 'Sí, endavant'][x.level]), h('span', '', x.why))));
+  $('activities').replaceChildren(...a.map((x) => h('li', x.level === 2 ? 'yes' : '', ico(x.icon), h('h3', '', x.name), h('p', '', h('b', '', `${x.label ?? ['Ara no', 'Regular', 'Sí'][x.level]}.`), ` ${x.why}`))));
 }
 
 function compass(dir) {

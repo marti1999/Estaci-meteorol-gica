@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1722);--panel:light-dark(#eef4f8,#172534);--ink:light-dark(#13212e,#eef3f7);--soft:light-dark(#50616f,#a3b3c1);--line:light-dark(#dde5eb,#2a3b4b);--deep:light-dark(#14406f,#113456);--sun:light-dark(#ffcb45,#e8b02c);--today:light-dark(#e2571c,#f47a3f);--yday:light-dark(#8698a6,#73879a);--rain:light-dark(#257de0,#4a9cf0);--air:light-dark(#0f7f86,#3fb8bf);--press:light-dark(#6a55b5,#a795ec);--ray:light-dark(#c07c00,#ffcb45);--good:light-dark(#0b7a3b,#4fc47d);--alert:light-dark(#b3261e,#ff8d80)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1722);--panel:light-dark(#eef4f8,#172534);--ink:light-dark(#13212e,#eef3f7);--soft:light-dark(#50616f,#a3b3c1);--line:light-dark(#dde5eb,#2a3b4b);--deep:light-dark(#14406f,#113456);--today:light-dark(#e2571c,#f47a3f);--yday:light-dark(#8698a6,#73879a);--rain:light-dark(#257de0,#4a9cf0);--air:light-dark(#0f7f86,#3fb8bf);--press:light-dark(#6a55b5,#a795ec);--ray:light-dark(#c07c00,#ffcb45);--good:light-dark(#0b7a3b,#4fc47d);--alert:light-dark(#b3261e,#ff8d80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
@@ -54,11 +54,9 @@ a{color:inherit;text-underline-offset:3px}
 .ins.top .ic{width:40px;height:40px;color:#ffcb45;grid-row:span 2}.ins.top h3{font-size:clamp(21px,2.6vw,28px);line-height:1.15}.ins.top p{color:#dce8f3;max-width:65ch}
 
 .band{margin-top:clamp(40px,5vw,68px);padding-block:clamp(32px,4.5vw,56px)}
-.sun{background:var(--sun);color:#1d1a0c}
-.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px;margin-top:22px}
-.acts li{display:grid;grid-template-columns:24px 1fr;gap:2px 12px;align-content:start}
-.acts strong{font-size:17px}.acts em{grid-column:2;font-style:normal;font-weight:700}.acts span{grid-column:2}
-.acts .no{opacity:1}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px;margin-top:24px}
+.acts li{display:grid;grid-template-columns:24px 1fr;gap:2px 14px;align-content:start}.acts .ic{color:var(--soft)}.acts .yes .ic{color:var(--good)}
+.acts h3{margin:0;font-size:17px;line-height:1.4}.acts p{grid-column:2;color:var(--soft)}.acts b{color:var(--ink);font-weight:600}.acts .yes b{color:var(--good)}
 
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
 .met{background:var(--panel);border-radius:16px;padding:18px 20px 16px;display:flex;flex-direction:column}

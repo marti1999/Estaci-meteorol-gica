@@ -1,6 +1,6 @@
 // Converteix les dades en conclusions. Funcions pures: s'executen igual al navegador i als tests.
 import {
-  isNum, localParts, addDays, daysBetween, sunPosition, sunTimes, clearSky, vapourDeficit,
+  isNum, localParts, addDays, daysBetween, sunPosition, sunTimes, clearSky, 
   absHumidity, soundSpeed, boilingPoint, windName, windForce, summarize, nearest, moonPhase, moonName,
 } from './meteo.js';
 import { article, num, deg, clock, dayMonth, dayFull, ofMonth, plural, capital, duration, weekday } from './format.js';
@@ -192,6 +192,32 @@ export function insights(c) {
   return out.sort((a, b) => b.prio - a.prio);
 }
 
+/** Cel de nit: la que ve, fins a la una, o la que queda si ja és de matinada. Sense previsió no se'n diu res. */
+export function stargazing(c) {
+  const at = (ms) => localParts(ms, c.st.tz).minute;
+  const dawn = at(c.times.sunrise) - 75, dusk = at(c.times.sunset) + 75; // cel ja prou fosc
+  const late = c.minute < dawn;
+  const from = late ? c.minute : Math.max(c.minute, dusk), to = late ? dawn : 25 * 60;
+  const code = c.forecast?.daily?.find((d) => d.d === c.date)?.code;
+  const byCode = isNum(code) ? (code <= 1 ? 15 : code === 2 ? 45 : 90) : null; // si falten els núvols per hores
+  const hours = (c.forecast?.hourly ?? []).map((h) => ({ ...h, t: daysBetween(c.date, h.d) * 1440 + h.m, cloud: h.cloud ?? byCode }))
+    .filter((h) => h.t > from - 60 && h.t <= to && isNum(h.cloud));
+  if (!hours.length) return null;
+  const no = late ? 'Ara no' : 'Aquesta nit, no', so = late ? 'Regular' : 'Aquesta nit, regular', yes = late ? 'Sí' : 'Aquesta nit, sí';
+  if ((late || c.minute >= dusk) && c.cur.rate > 0) return { level: 0, label: no, why: 'Està plovent.' };
+  if (hours.some((h) => h.rain >= 0.2 && h.prob >= 50)) return { level: 0, label: no, why: 'S’espera pluja.' };
+  const cloud = mean(hours.map((h) => h.cloud));
+  const best = hours.reduce((a, h) => (h.cloud < a.cloud ? h : a));
+  if (cloud > 35) {
+    if (best.cloud <= 25) return { level: 1, label: so, why: `Hi haurà núvols i clarianes. El millor moment, cap a ${best.m === 60 ? 'la' : 'les'} ${best.m / 60} h.` };
+    return cloud > 65 ? { level: 0, label: no, why: 'Els núvols taparan el cel.' } : { level: 1, label: so, why: 'Els núvols en taparan una part.' };
+  }
+  // Prop de la plena la lluna és alta al vespre; quan ja minva, surt més tard i molesta de matinada.
+  const p = moonPhase(c.now);
+  if (late ? p > 0.42 && p < 0.72 : p > 0.3 && p < 0.62) return { level: 1, label: so, why: 'Cel serè, però la claror de la lluna amaga les estrelles més febles.' };
+  return { level: 2, label: yes, why: late ? 'Cel serè i poca lluna.' : `Cel serè i poca lluna, a partir de les ${clock(dusk)}.` };
+}
+
 /** Consells pràctics: què convé fer ara. */
 export function activities(c) {
   if (c.stale || !isNum(c.cur.temp) || !isNum(c.cur.hum)) return [];
@@ -199,26 +225,9 @@ export function activities(c) {
   const wind = cur.wind ?? 0;
   const raining = cur.rate > 0;
   const soon = nextRain(c, 5);
-  const day = c.sun.altitude > 0;
   const list = [];
   const add = (icon, name, level, why) => list.push({ icon, name, level, why });
   const rainAt = soon ? `Pot ploure cap a les ${num(soon.m / 60, 0)} h.` : '';
-
-  const dryPower = vapourDeficit(cur.temp, cur.hum) * (1 + wind / 12);
-  if (raining) add('shirt', 'Estendre la roba', 0, 'Està plovent.');
-  else if (soon) add('shirt', 'Estendre la roba', 0, rainAt);
-  else if (wind >= 40) add('shirt', 'Estendre la roba', 0, 'Fa massa vent.');
-  else if (dryPower >= 0.8) add('shirt', 'Estendre la roba', 2, 'L’aire és prou sec: s’eixugarà bé.');
-  else if (dryPower >= 0.35 && day) add('shirt', 'Estendre la roba', 1, 'S’eixugarà, però a poc a poc.');
-  else add('shirt', 'Estendre la roba', 0, day ? 'Hi ha massa humitat o fa massa fred: no s’eixugaria.' : 'De nit gairebé no s’eixuga.');
-
-  // Dins d'una casa a 21° i 50% el punt de rosada és d'uns 10°: per sota, ventilar asseca.
-  const dew = cur.dew ?? 10;
-  if (raining && wind > 15) add('window', 'Ventilar la casa', 0, 'Entraria aigua.');
-  else if (cur.temp > 28) add('window', 'Ventilar la casa', 0, 'Fora fa massa calor: espera al vespre.');
-  else if (dew < 9) add('window', 'Ventilar la casa', 2, cur.temp < 12 ? 'L’aire de fora és sec. Amb 10 minuts n’hi ha prou.' : 'L’aire de fora assecarà l’ambient.');
-  else if (dew < 15) add('window', 'Ventilar la casa', 1, 'Renovarà l’aire, però no en traurà humitat.');
-  else add('window', 'Ventilar la casa', 0, 'L’aire de fora és molt humit.');
 
   const f = cur.feels ?? cur.temp;
   if (raining) add('run', 'Fer esport a fora', 0, 'Està plovent.');
@@ -227,6 +236,14 @@ export function activities(c) {
   else if (soon) add('run', 'Fer esport a fora', 1, rainAt);
   else if (f >= 7 && f <= 22) add('run', 'Fer esport a fora', 2, `Sensació de ${deg(f, 0)}, ideal per moure’s.`);
   else add('run', 'Fer esport a fora', 1, f < 7 ? 'Fa fred: escalfa bé i abriga’t.' : 'Fa calor: porta aigua.');
+
+  // Dins d'una casa a 21° i 50% el punt de rosada és d'uns 10°: per sota, ventilar asseca.
+  const dew = cur.dew ?? 10;
+  if (raining && wind > 15) add('window', 'Ventilar la casa', 0, 'Entraria aigua.');
+  else if (cur.temp > 28) add('window', 'Ventilar la casa', 0, 'Fora fa massa calor: espera al vespre.');
+  else if (dew < 9) add('window', 'Ventilar la casa', 2, cur.temp < 12 ? 'L’aire de fora és sec. Amb 10 minuts n’hi ha prou.' : 'L’aire de fora assecarà l’ambient.');
+  else if (dew < 15) add('window', 'Ventilar la casa', 1, 'Renovarà l’aire, però no en traurà humitat.');
+  else add('window', 'Ventilar la casa', 0, 'L’aire de fora és molt humit.');
 
   const week = c.daily.filter((d) => d.d >= addDays(c.date, -7));
   const fell = week.reduce((s, d) => s + (d.rain ?? 0), 0) + (cur.rain ?? 0);
@@ -237,6 +254,9 @@ export function activities(c) {
   else if (cur.temp < 3) add('can', 'Regar el jardí', 0, 'Fa massa fred: l’aigua es podria glaçar.');
   else if (tAvg.length && mean(tAvg) < 11) add('can', 'Regar el jardí', 1, 'Amb fred les plantes beuen poc: només si la terra és seca.');
   else add('can', 'Regar el jardí', 2, 'Ha plogut poc i no s’espera aigua. Millor a primera hora o al vespre.');
+
+  const sky = stargazing(c);
+  if (sky) list.push({ icon: 'star', name: 'Mirar les estrelles', ...sky });
   return list;
 }
 

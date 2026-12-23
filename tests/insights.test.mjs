@@ -53,6 +53,17 @@ test('pluja, ratxa seca i glaçada', () => {
   const frost = make((d) => { d.forecast.daily[1].tmin = -2; });
   assert.ok(I.insights(frost).some((x) => x.title === 'Risc de glaçada'));
 });
+test('mirar les estrelles', () => {
+  const sky = (cloud, now, f = () => {}) => I.stargazing(make((d) => { d.forecast.hourly.forEach((h) => { h.cloud = typeof cloud === 'function' ? cloud(h) : cloud; }); f(d); }, Date.parse(now)));
+  const NEW = '2026-12-09T12:00:00Z', FULL = '2026-12-23T19:00:00Z';
+  assert.equal(sky(5, NEW).level, 2); assert.equal(sky(5, NEW).label, 'Aquesta nit, sí');
+  assert.match(sky(5, FULL).why, /lluna/); assert.equal(sky(95, NEW).level, 0);
+  assert.match(sky((h) => (h.m === 22 * 60 ? 10 : 90), NEW).why, /cap a les 22 h/);
+  assert.equal(sky(5, '2026-12-09T02:00:00Z').label, 'Sí');
+  assert.equal(sky(null, NEW).level, 2, 'sense núvols per hores, val el codi del dia');
+  assert.equal(sky(5, NEW, (d) => { d.forecast.hourly.forEach((h) => { h.rain = 1; h.prob = 80; }); }).level, 0);
+  assert.equal(sky(5, NEW, (d) => { d.forecast = null; }), null);
+});
 test('conversió de l’API de Weather Underground', () => {
   const metric = { temp: 6.7, windChill: 5, heatIndex: 6.7, dewpt: 0.8, windSpeed: 0.5, windGust: 0.6, pressure: 1033.9, precipRate: 0, precipTotal: 0 };
   const c = toCurrent({ epoch: 1, humidity: 66, winddir: 55, solarRadiation: 43.2, uv: 0, metric });
