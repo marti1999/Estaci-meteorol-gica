@@ -12,17 +12,11 @@ GitHub pot endarrerir les tasques programades quan va carregat, així que alguna
 
 ## Posada en marxa
 
-1. Crea un repositori **públic** a GitHub, buit (Pages és gratis per a repositoris públics).
+1. A **Settings → General → Danger Zone**, fes el repositori **públic** (Pages només és gratis per a repositoris públics).
 2. A **Settings → Pages → Source**, tria **GitHub Actions**.
 3. Aconsegueix la clau a <https://www.wunderground.com/member/api-keys> i desa-la a **Settings → Secrets and variables → Actions → New repository secret**, amb el nom `WU_API_KEY`. No la posis mai en cap fitxer.
-4. Puja el codi:
 
-   ```sh
-   git remote add origin https://github.com/USUARI/REPOSITORI.git
-   git push -u origin main
-   ```
-
-La web queda a `https://USUARI.github.io/REPOSITORI/`. Sense la clau es publica amb dades d'exemple, marcades com a tals. Després d'afegir-la, ves a **Actions → Actualitza la web → Run workflow**.
+La web queda a `https://marti1999.github.io/estaci-meteorol-gica/`. Fins que Pages no està activat, la tasca no fa res. Sense la clau es publica amb dades d'exemple, marcades com a tals. Després d'afegir-la, ves a **Actions → Actualitza la web → Run workflow**.
 
 ## Provar-la en local
 

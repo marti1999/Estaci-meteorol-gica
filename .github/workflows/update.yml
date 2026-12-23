@@ -24,17 +24,31 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Comprova si Pages està activat
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = workflow ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Activa Pages a Settings > Pages > Source: GitHub Actions. Fins aleshores no es fa res."
+          fi
       - uses: actions/checkout@v7
+        if: steps.pages.outputs.ready == 'true'
       - uses: actions/setup-node@v7
+        if: steps.pages.outputs.ready == 'true'
         with:
           node-version: 22
       - run: npm test
-        if: github.event_name == 'push'
+        if: steps.pages.outputs.ready == 'true' && github.event_name == 'push'
       - name: Descarrega les dades
+        if: steps.pages.outputs.ready == 'true'
         run: node scripts/update.mjs
         env:
           WU_API_KEY: ${{ secrets.WU_API_KEY }}
       - name: Desa l'historial si ha canviat
+        if: steps.pages.outputs.ready == 'true'
         run: |
           git add data
           if ! git diff --cached --quiet; then
@@ -45,8 +59,11 @@ jobs:
             git push
           fi
       - uses: actions/configure-pages@v6
+        if: steps.pages.outputs.ready == 'true'
       - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.ready == 'true'
         with:
           path: site
       - id: deploy
+        if: steps.pages.outputs.ready == 'true'
         uses: actions/deploy-pages@v5
