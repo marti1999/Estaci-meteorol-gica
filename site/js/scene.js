@@ -45,6 +45,8 @@ export function drawScene(box, c) {
   const [top, low] = SKIES[name];
   const dark = name === 'night' || name === 'twilight';
   box.replaceChildren();
+  // La línia de seccions, quan es queda a dalt, manté el color del cel.
+  document.documentElement.style.setProperty('--cel', top);
   box.style.background = `linear-gradient(${top} 25%, ${low} 92%)`;
 
   // Una capa per profunditat: al mòbil es mouen a velocitats diferents en desplaçar la pàgina.

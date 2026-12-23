@@ -153,30 +153,21 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .navrow{gap:10px}.pickbtn{padding:0 11px}.picked .wrap{padding-inline:8px;gap:0}.picked button{font-size:15px;padding-inline:6px}.pickname{flex:1}.arrow{width:40px}
  .crumbs.open{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.crumbs.open>*{flex:none}.crumbs .whole{margin-left:8px}.more summary{grid-template-columns:16px minmax(0,1fr) 72px;gap:2px 10px;padding-block:9px}.more .sum{grid-column:2;grid-row:2;font-size:14px}.more .spark{grid-column:3;grid-row:1/3}
 }
-.menubtn{display:none}
-
 /* Mòbil: en entrar, el paisatge omple la pantalla i les seccions són una línia a sobre.
-   En baixar, la línia es converteix en una barra amb un menú desplegable (js/menu.js). */
+   En baixar, la línia es queda a dalt amb el color del cel i segueix la secció actual (js/menu.js). */
 @media(max-width:700px){
  .hero-in{min-height:clamp(430px,calc(100svh - 96px),780px)}
  .now{margin-top:clamp(20px,8svh,72px)}.temp{font-size:clamp(92px,28vw,124px)}
- .nav{margin-top:-77px;background:none;border-color:transparent;transition:background-color .2s}
- .nav.stuck{background:var(--bg);border-color:var(--line)}.nav.open{box-shadow:0 14px 34px #0a173059}
+ .nav{margin-top:-77px;background:none;border-color:transparent}.nav.stuck{background:var(--cel,#14406f)}
  .navrow{gap:8px;min-height:52px}
- .nav .scroll{gap:8px;margin-left:-20px;padding-inline:20px 24px}.nav:not(.stuck) .scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),#0000)}
- .nav a{display:grid;place-items:center;min-height:40px;padding:0 15px;border-radius:20px;background:#0a1730a6;color:#fff;font-size:15px;line-height:1.2;white-space:nowrap}
- .menubtn{align-items:center;gap:10px;flex:1;height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:600 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer}
- .menubtn>span{display:flex}.menubtn .menunow{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .fletxa{margin-left:auto}.fletxa .ic{width:16px;height:16px;color:var(--soft);transition:transform .2s}.open .fletxa .ic{transform:rotate(180deg)}
- .nav:not(.stuck) .pickbtn{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:20px;background:#0a1730a6;font-size:0}.nav:not(.stuck) .pickbtn .ic{width:20px;height:20px}
- .stuck .menubtn{display:flex}
- .stuck .scroll{position:absolute;top:52px;left:0;right:0;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:6px 20px 16px;background:var(--bg);box-shadow:0 14px 34px #0a173059}
- .stuck.open .scroll{display:grid;animation:obre .2s ease-out}
- .stuck a{min-height:46px;padding:0 4px;border-radius:10px;background:var(--panel);color:var(--ink)}.stuck a:hover{color:var(--ink)}
- .stuck a[aria-current]{background:var(--deep);color:#fff}
+ .nav .scroll{gap:8px;margin-left:-20px;padding-inline:20px 34px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),#0000)}
+ .nav a,.pickbtn{background:#0a1730a6;color:#fff;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff24}
+ .nav a{display:grid;place-items:center;min-height:40px;padding:0 15px;font-size:15px;line-height:1.2;white-space:nowrap;transition:background-color .2s,color .2s}.nav a:hover{color:#fff}
+ .nav a[aria-current]{background:#fff;color:#13212e}
+ .nav :is(a,.pickbtn):focus-visible{outline-color:#fff;outline-offset:-4px}.nav a[aria-current]:focus-visible{outline-color:#13212e}
+ .pickbtn{width:40px;min-height:40px;padding:0;justify-content:center;font-size:0}.pickbtn .ic{width:20px;height:20px}
  main{position:relative;z-index:1;background:var(--bg);border-radius:22px 22px 0 0}.dated main{border-radius:0}.foot{position:relative;z-index:1;background:var(--bg)}
 }
-@keyframes obre{from{opacity:0;transform:translateY(-8px)}}
 /* El paisatge es queda quiet i la pàgina hi passa per sobre; --s són els píxels desplaçats. */
 @media(max-width:700px) and (prefers-reduced-motion:no-preference){
  .hero{position:sticky;top:0;z-index:0;--s:0}.hero.gone{visibility:hidden}
@@ -185,5 +176,4 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .nuvol{transform:translate(calc(var(--s)*-.16px),calc(var(--s)*.05px))}.nuvol.lent{transform:translate(calc(var(--s)*.1px),calc(var(--s)*-.06px))}
  .hero-in{transform:translateY(calc(var(--s)*-.4px));opacity:calc(1 - var(--s)/340)}
 }
-@media(prefers-reduced-motion:reduce){.nav,.fletxa .ic,.scroll{transition:none!important;animation:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

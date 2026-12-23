@@ -1,18 +1,24 @@
-// Menú del mòbil i parallax de la capçalera. A l'ordinador no canvia res.
+// Línia de seccions del mòbil i parallax de la capçalera. A l'ordinador no canvia res.
 const $ = (id) => document.getElementById(id);
 
 /** Engega el menú i torna una funció per actualitzar-lo quan canvien els noms o les seccions visibles. */
 export function setupMenu() {
-  const nav = $('nav'), menu = $('menu'), button = $('menuBtn'), hero = $('hero'), main = document.querySelector('main');
-  const small = matchMedia('(max-width:700px)');
+  const nav = $('nav'), menu = $('menu'), hero = $('hero'), main = document.querySelector('main');
+  const small = matchMedia('(max-width:700px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
   const links = [...menu.querySelectorAll('a')].map((a) => [a, $(a.hash.slice(1))]);
-  let stuck = false, open = false, openAt = 0, queued = false;
+  let current = null, queued = false;
 
-  function setOpen(on) {
-    open = on;
-    openAt = scrollY;
-    nav.classList.toggle('open', on);
-    button.setAttribute('aria-expanded', on);
+  /** Marca la secció actual i la centra a la línia. */
+  function mark(next) {
+    current?.removeAttribute('aria-current');
+    current = next;
+    current?.setAttribute('aria-current', 'true');
+    let left = 0;
+    if (current) {
+      const a = current.getBoundingClientRect(), m = menu.getBoundingClientRect();
+      left = menu.scrollLeft + a.left - m.left - (m.width - a.width) / 2;
+    }
+    menu.scrollTo({ left, behavior: calm.matches ? 'auto' : 'smooth' });
   }
 
   function update() {
@@ -20,27 +26,17 @@ export function setupMenu() {
     const s = Math.max(0, scrollY);
     // Quan la capçalera ja no es veu, les animacions s'aturen.
     hero.classList.toggle('gone', s > hero.offsetHeight);
-    if (small.matches) hero.style.setProperty('--s', Math.min(s, hero.offsetHeight));
-    // Quan la línia de seccions arriba a dalt, es converteix en la barra del menú, igual d'alta.
-    const bar = nav.offsetHeight;
-    const now = small.matches && main.getBoundingClientRect().top <= bar + 1;
-    if (now !== stuck) { stuck = now; nav.classList.toggle('stuck', stuck); setOpen(false); }
-    // Si es continua baixant o pujant, el menú obert ja no fa falta.
-    else if (open && Math.abs(scrollY - openAt) > 60) setOpen(false);
-    if (!stuck) return;
-    let current = null;
-    for (const [a, sec] of links) if (!a.hidden && !sec.hidden && sec.getBoundingClientRect().top <= bar + 90) current = a;
-    for (const [a] of links) if (a === current) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    $('menuNow').textContent = current?.textContent ?? 'Seccions';
-    button.setAttribute('aria-label', `Seccions. Ara: ${$('menuNow').textContent}`);
+    let next = null;
+    if (small.matches) {
+      hero.style.setProperty('--s', Math.min(s, hero.offsetHeight));
+      const bar = nav.offsetHeight;
+      nav.classList.toggle('stuck', main.getBoundingClientRect().top <= bar + 1);
+      for (const [a, sec] of links) if (!a.hidden && !sec.hidden && sec.getBoundingClientRect().top <= bar + 120) next = a;
+    }
+    if (next !== current) mark(next);
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
 
-  button.onclick = () => setOpen(!open);
-  menu.addEventListener('click', (e) => { if (open && e.target.closest('a')) setOpen(false); });
-  $('pickOpen').addEventListener('click', () => { if (open) setOpen(false); });
-  document.addEventListener('click', (e) => { if (open && !nav.contains(e.target)) setOpen(false); });
-  document.addEventListener('keydown', (e) => { if (open && e.key === 'Escape') { setOpen(false); button.focus({ preventScroll: true }); } });
   addEventListener('scroll', queue, { passive: true });
   small.addEventListener('change', queue);
   update();
