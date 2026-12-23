@@ -4,18 +4,19 @@ Web de l'estació [ILLIDE13](https://www.wunderground.com/dashboard/pws/ILLIDE13
 
 ## Com funciona
 
-1. Cada 5 minuts, si GitHub llança la tasca a temps, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
+1. Cada 12 minuts, més o menys, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
 2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Qui visita la web només llegeix aquest fitxer.
-3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (600 com a màxim) no s'arribi mai al límit gratuït de 1.500.
+3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (entre 300 i 450) no s'arribi mai al límit gratuït de 1.500.
 4. `site/js/clean.js` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
 
-GitHub pot endarrerir les tasques programades quan va carregat, així que alguna actualització pot trigar força més.
+El ritme el marca `.github/workflows/rellotge.yml`, perquè l'horari propi de GitHub (`schedule`) sovint falla. Cada actualització posa en marxa el rellotge, que espera 10 minuts i en llança una altra. Si la cadena s'aturés, qualsevol canvi al repositori o **Actions → Actualitza la web → Run workflow** la torna a engegar.
 
 ## Posada en marxa
 
 1. A **Settings → General → Danger Zone**, fes el repositori **públic** (Pages només és gratis per a repositoris públics).
 2. A **Settings → Pages → Source**, tria **GitHub Actions**.
-3. Aconsegueix la clau a <https://www.wunderground.com/member/api-keys> i desa-la a **Settings → Secrets and variables → Actions → New repository secret**, amb el nom `WU_API_KEY`. No la posis mai en cap fitxer.
+3. A **Settings → Environments → espera** (crea'l si no hi és), activa **Wait timer** amb 10 minuts i desa-ho.
+4. Aconsegueix la clau a <https://www.wunderground.com/member/api-keys> i desa-la a **Settings → Secrets and variables → Actions → New repository secret**, amb el nom `WU_API_KEY`. No la posis mai en cap fitxer.
 
 La web queda a `https://marti1999.github.io/Estaci-meteorol-gica/`. Fins que Pages no està activat, la tasca no fa res. Sense la clau es publica amb dades d'exemple, marcades com a tals. Després d'afegir-la, ves a **Actions → Actualitza la web → Run workflow**.
 

@@ -11,7 +11,7 @@ import { fetchForecast } from '../site/js/forecast.js';
 
 const root = new URL('../', import.meta.url);
 const RAW = new URL('data/raw/', root);
-// Weather Underground permet 1.500 peticions al dia i 30 per minut. El dia a dia en gasta 600 com a màxim;
+// Weather Underground permet 1.500 peticions al dia i 30 per minut. El dia a dia en gasta entre 300 i 450;
 // la recuperació de l'historial s'atura en arribar a 800 en les últimes 24 hores.
 const HISTORY_BUDGET = 800;
 const PER_RUN = 150;

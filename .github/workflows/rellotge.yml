@@ -1,0 +1,44 @@
+name: Rellotge
+
+# L'horari de GitHub (schedule) no és fiable. Aquest rellotge espera uns minuts i llança
+# "Actualitza la web", que en acabar torna a posar en marxa el rellotge.
+# L'espera la fa la regla "Wait timer" de l'entorn "espera", sense ocupar cap màquina.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: rellotge # només n'hi ha un: el nou substitueix el que esperava
+  cancel-in-progress: true
+
+jobs:
+  tic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: espera
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Comprova que hi ha hagut espera
+        id: espera
+        run: |
+          start=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          waited=$(( $(date +%s) - $(date -d "$start" +%s) ))
+          echo "Espera: $waited segons"
+          if [ "$waited" -ge 240 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::L'entorn 'espera' no té temporitzador. Posa-hi un Wait timer de 10 minuts a Settings > Environments > espera."
+          fi
+      - name: Llança l'actualització
+        if: steps.espera.outputs.ok == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            gh api -X POST "repos/$GH_REPO/actions/workflows/update.yml/dispatches" -f ref=main && exit 0
+            sleep $((i * 15))
+          done
+          exit 1

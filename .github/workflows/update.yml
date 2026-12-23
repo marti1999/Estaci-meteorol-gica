@@ -2,7 +2,7 @@ name: Actualitza la web
 
 on:
   schedule:
-    - cron: '3-58/5 * * * *' # cada 5 minuts, el mínim de GitHub. No garanteix que els llanci tots
+    - cron: '7,22,37,52 * * * *' # de reserva: qui marca el ritme és rellotge.yml
   push:
     branches: [main]
   workflow_dispatch:
@@ -69,3 +69,21 @@ jobs:
       - id: deploy
         if: steps.pages.outputs.ready == 'true'
         uses: actions/deploy-pages@v5
+
+  rellotge:
+    needs: update
+    if: always() # encara que una actualització falli, la següent s'ha de fer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Programa la pròxima actualització
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/rellotge.yml/dispatches" -f ref=main && exit 0
+            sleep $((i * 15))
+          done
+          exit 1
