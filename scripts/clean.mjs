@@ -18,7 +18,7 @@ const RUN = 9; // lectures seguides, com a màxim, que pot durar un error de sal
 const GAP = 20; // minuts: més separades, dues lectures no es comparen
 const FILL = 60; // minuts: forat màxim que s'omple interpolant
 const RAIN_5MIN = 12; // mm en 5 minuts: més que això no és creïble
-const DRY_RAIN = 3, DRY_HUM = 55; // pluja forta amb l'aire sec tampoc
+const LONE_RAIN = 1.5, LONE_HUM = 65; // un ruixat d'una sola lectura, amb l'aire sec, tampoc
 
 const time = (p) => Date.parse(`${p.d}T00:00:00Z`) / 6e4 + p.m;
 
@@ -94,7 +94,8 @@ export function cleanRain(day) {
     } else {
       const inc = p.rain - prev.rain;
       const slots = Math.max(1, (p.m - prev.m) / 5);
-      const absurd = inc > RAIN_5MIN * slots || (inc >= DRY_RAIN * slots && isNum(p.hum) && p.hum < DRY_HUM);
+      const lone = !src.some((q, j) => j > 0 && j !== i && Math.abs(q.m - p.m) <= 30 && v[j] > v[j - 1]);
+      const absurd = inc > RAIN_5MIN * slots || (lone && inc >= LONE_RAIN && isNum(p.hum) && p.hum < LONE_HUM);
       if (absurd) bad.add(i);
       else if (inc > 0) total += inc; // si baixa, el comptador s'ha reiniciat i se segueix sumant
     }

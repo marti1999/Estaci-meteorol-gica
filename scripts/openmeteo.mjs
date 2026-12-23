@@ -1,9 +1,16 @@
 // Previsió i clima de referència (Open-Meteo, CC BY 4.0).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
-  if (!res.ok) throw new Error(`Open-Meteo: HTTP ${res.status}`);
-  return res.json();
+async function getJson(url, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      if (i >= tries) throw new Error(`Open-Meteo: ${e.cause?.code ?? e.message}`);
+      await sleep(5000 * i);
+    }
+  }
 }
 
 export function shapeForecast(j) {
