@@ -11,7 +11,7 @@ const RULES = {
   press: { min: 940, max: 1060, jump: 4 },
   wind: { min: 0, max: 100, burst: 30 },
   gust: { min: 0, max: 130, burst: 45 },
-  solar: { min: 0, max: 1500 },
+  solar: { min: 0, max: 1500, flash: 30 },
   uv: { min: 0, max: 16 },
 };
 const RUN = 9; // lectures seguides, com a màxim, que pot durar un error de salt
@@ -45,6 +45,13 @@ export function findBad(values, times, rule) {
       if (end > 0) { for (let k = a; k < end; k++) bad.add(ok[k]); a = end; }
     }
   }
+  if (rule.flash) {
+    // Claror enmig de la nit: una sola lectura, amb zeros a banda i banda.
+    ok.forEach((i, a) => {
+      const l = values[ok[a - 1]], r = values[ok[a + 1]];
+      if (values[i] >= rule.flash && l <= 1 && r <= 1) bad.add(i);
+    });
+  }
   if (rule.burst) {
     // El vent sí que fa pics: només és un error si al voltant pràcticament no en fa.
     ok.forEach((i, a) => {
@@ -72,7 +79,8 @@ function interpolate(values, times, bad, i) {
 }
 
 /** L'acumulat de pluja d'un dia: només pot pujar, i a un ritme creïble. */
-export function cleanRain(day) {
+// Un paquet de ràdio corrupte sol espatllar diversos sensors alhora: `suspect` són els punts amb algun altre error.
+export function cleanRain(day, suspect = new Set()) {
   const src = day.filter((p) => isNum(p.rain));
   const fixed = new Map(), bad = new Set();
   const v = src.map((p) => p.rain);
@@ -95,7 +103,7 @@ export function cleanRain(day) {
       const inc = p.rain - prev.rain;
       const slots = Math.max(1, (p.m - prev.m) / 5);
       const lone = !src.some((q, j) => j > 0 && j !== i && Math.abs(q.m - p.m) <= 30 && v[j] > v[j - 1]);
-      const absurd = inc > RAIN_5MIN * slots || (lone && inc >= LONE_RAIN && isNum(p.hum) && p.hum < LONE_HUM);
+      const absurd = inc > RAIN_5MIN * slots || (lone && inc >= LONE_RAIN && isNum(p.hum) && p.hum < LONE_HUM) || (lone && inc > 0 && suspect.has(i));
       if (absurd) bad.add(i);
       else if (inc > 0) total += inc; // si baixa, el comptador s'ha reiniciat i se segueix sumant
     }
@@ -114,7 +122,7 @@ const dewPoint = (t, h) => {
 export function cleanPoints(points) {
   const out = points.map((p) => ({ ...p }));
   const times = points.map(time);
-  const log = [];
+  const log = [], suspects = new Set();
   for (const [key, rule] of Object.entries(RULES)) {
     // La temperatura porta també la màxima i la mínima de cada interval.
     const cols = key === 'temp' ? ['temp', 'thi', 'tlo'] : [key];
@@ -126,6 +134,7 @@ export function cleanPoints(points) {
       for (const i of bad) if (isNum(v[i])) out[i][c] = interpolate(v, times, bad, i);
     }
     for (const i of bad) {
+      suspects.add(i);
       const raws = cols.map((c) => points[i][c]).filter(isNum);
       const ref = out[i][key] ?? 0;
       const raw = raws.reduce((x, y) => (Math.abs(y - ref) > Math.abs(x - ref) ? y : x));
@@ -138,7 +147,7 @@ export function cleanPoints(points) {
     while (b < out.length && out[b].d === out[a].d) b++;
     // Humitat ja corregida, pluja original.
     const day = out.slice(a, b);
-    const { fixed, bad } = cleanRain(day);
+    const { fixed, bad } = cleanRain(day, new Set(day.filter((p) => isNum(p.rain)).flatMap((p, j) => (suspects.has(out.indexOf(p, a)) ? [j] : []))));
     for (const p of day) {
       if (!fixed.has(p)) continue;
       if (bad.has(p)) { log.push({ d: p.d, m: p.m, k: 'rain', raw: p.rain, fix: fixed.get(p) }); p.rate = null; }

@@ -93,6 +93,11 @@ test('pluja aïllada amb aire sec: error de transmissió', () => {
   const r = cleanPoints(series(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 30, { rain: 2.79 }]))));
   assert.equal(toDays(r.points)[0].rain, 0); assert.equal(r.log[0].k, 'rain');
 });
+test('paquet corrupte de nit: pluja, sol i UV alhora', () => {
+  const bad = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i, { hum: 91, solar: i === 40 ? 257.7 : 0, uv: i === 40 ? 6552 : 0, rain: i >= 40 ? 11.43 : 0 }]));
+  const r = cleanPoints(series(bad)); const d = toDays(r.points)[0];
+  assert.deepEqual([d.rain, d.solar, d.uv], [0, 0, 0]); assert.deepEqual(r.log.map((e) => e.k).sort(), ['rain', 'solar', 'uv']);
+});
 test('lectures extremes però reals: no es toquen', () => {
   // Tempesta: baixen 9° de cop, vent fort i 25 mm en mitja hora.
   const storm = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 30, { temp: 25, thi: 25.2, tlo: 24.8, hum: 90, gust: [30, 72, 55, 40, 28][i] ?? 15, rain: Math.min(25, (i + 1) * 4) }]));
