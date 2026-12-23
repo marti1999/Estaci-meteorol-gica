@@ -1,5 +1,5 @@
 import { isNum, addDays, windPoint } from './meteo.js';
-import { article, num, deg, clock, clockMs, dayShort, weekday, capital, plural } from './format.js';
+import { article, num, deg, clock, clockMs, dayShort, dayFull, weekday, capital, plural } from './format.js';
 import * as I from './insights.js';
 import { dayChart, tempHistory, rainHistory, bucket, spark, el, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
@@ -132,6 +132,13 @@ function corrections() {
 }
 const curios = () => $('curios').replaceChildren(...I.curiosities(ctx).map((x) => h('div', '', h('b', '', x.value, x.unit ? h('small', '', x.unit) : null), h('p', '', x.text))));
 
+/** Secció «Com està muntat»: el text és a index.html i aquí només hi van les xifres. */
+function howItWorks() {
+  const days = ctx.daily.length, fixes = (data.corrections ?? []).length;
+  if (days) $('howDays').textContent = `${plural(days, 'dia complet', 'dies complets')} des ${article('del', dayFull(ctx.daily[0].d))}.`;
+  $('howFix').textContent = fixes ? `De moment n’ha corregit ${num(fixes, 0)}.` : '';
+}
+
 const IN_SERIES = [{ ...SERIES[0], names: ['A dins', 'A fora'] }, { ...SERIES[1], names: ['A dins', 'A fora'] }];
 const TOKEN = 'interior-token';
 const inSample = new URLSearchParams(location.search).get('interior') === 'exemple';
@@ -197,7 +204,7 @@ $('inForm').addEventListener('submit', async (e) => {
 function draw() { drawScene($('scene'), ctx); day(); history(); if (inCtx?.cur && indoor) inChart(); }
 function render() {
   ctx = I.buildContext(data, data.demo ? data.generatedAt : Date.now());
-  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); draw(); renderIndoor();
+  hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); howItWorks(); draw(); renderIndoor();
 }
 
 async function load() {
@@ -234,6 +241,7 @@ async function refresh() {
   if (jobs.length) render();
 }
 
+for (const n of document.querySelectorAll('[data-icon]')) n.append(ico(n.dataset.icon));
 pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
 pills($('inSeries'), IN_SERIES.map((s) => [s, s.name]), inSeries, (s) => { inSeries = s; if (inCtx) inChart(); });
 pills($('ranges'), RANGES, range, (r) => { range = r; if (ctx) history(); });

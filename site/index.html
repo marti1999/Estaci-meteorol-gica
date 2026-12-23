@@ -28,7 +28,7 @@
   </div>
 </header>
 <nav class="nav" aria-label="Seccions"><div class="wrap scroll">
-  <a href="#conclusions">Conclusions</a><a href="#ara">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic">Avui i ahir</a><a href="#previsio">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a>
+  <a href="#conclusions">Conclusions</a><a href="#ara">Ara</a><a href="#interior" id="navIndoor" hidden>A casa</a><a href="#grafic">Avui i ahir</a><a href="#previsio">Previsió</a><a href="#historial">Historial</a><a href="#records">Rècords</a><a href="#curiositats">Curiositats</a><a href="#muntatge">Com funciona</a>
 </div></nav>
 <main>
   <section class="wrap sec" id="conclusions"><h2>Què has de saber</h2><div id="insights" class="insights"></div></section>
@@ -73,6 +73,48 @@
   <section class="wrap sec" id="corregides" hidden><h2>Lectures corregides</h2><p id="fixSummary" class="lead"></p>
     <details><summary>Veure què s’ha corregit</summary><div class="tbl"><table><thead><tr><th scope="col">Quan</th><th scope="col">Mesura</th><th scope="col">Rebut</th><th scope="col">Corregit</th></tr></thead><tbody id="fixRows"></tbody></table></div></details></section>
   <section class="band deep" id="curiositats"><div class="wrap"><h2>Dades curioses</h2><div id="curios" class="curios"></div></div></section>
+  <section class="wrap sec" id="muntatge">
+    <h2>Com està muntat</h2>
+    <p class="lead">Cada lectura fa un viatge des del sensor fins a la teva pantalla. Tot passa sol, sense cap ordinador engegat a casa.</p>
+    <div class="flow">
+      <div class="lane">
+        <h3>El temps de fora</h3>
+        <ol>
+          <li><span class="dot" data-icon="wind"></span><div><h4>L’estació</h4><p class="what">ILLIDE13</p><p>Mesura temperatura, humitat, vent, pluja, pressió i sol.</p></div></li>
+          <li><span class="dot" data-icon="cloud"></span><div><h4>Weather Underground</h4><p class="what">Xarxa d’estacions</p><p>Rep les lectures de l’estació per internet.</p></div></li>
+          <li><span class="dot" data-icon="sync"></span><div><h4>GitHub Actions</h4><p class="what">Cada 12 minuts, més o menys</p><p>Recull les lectures, corregeix els errors i hi afegeix la previsió d’Open-Meteo.</p></div></li>
+          <li><span class="dot" data-icon="page"></span><div><h4>GitHub Pages</h4><p class="what">Allotjament</p><p>Publica la web amb les dades ja preparades.</p></div></li>
+        </ol>
+      </div>
+      <div class="lane in">
+        <h3>La temperatura de casa <span class="soon">En preparació</span></h3>
+        <ol>
+          <li><span class="dot" data-icon="thermo"></span><div><h4>El sensor</h4><p class="what">M5Stack ENV III</p><p>Mesura la temperatura i la humitat cada minut.</p></div></li>
+          <li><span class="dot" data-icon="chip"></span><div><h4>La placa</h4><p class="what">M5Stack NanoC6</p><p>Envia les mesures per wifi cada 5 minuts.</p></div></li>
+          <li><span class="dot" data-icon="db"></span><div><h4>Cloudflare</h4><p class="what">Workers i D1</p><p>Un petit servei rep les mesures i les desa en una base de dades.</p></div></li>
+          <li><span class="dot" data-icon="lock"></span><div><h4>Contrasenya</h4><p class="what">Accés privat</p><p>Només pot veure les dades de dins qui la sap.</p></div></li>
+        </ol>
+      </div>
+      <div class="end"><span data-icon="screen"></span><h3>La teva pantalla</h3><p>El navegador dibuixa els gràfics, calcula les conclusions i busca dades noves cada 5 minuts.</p></div>
+    </div>
+    <h3>Preguntes habituals</h3>
+    <dl class="faq">
+      <div><dt>Quant costa?</dt><dd>L’única despesa són els aparells. Tots els serveis es fan servir dins dels plans gratuïts.</dd></div>
+      <div><dt>I si l’estació s’equivoca?</dt><dd>Un programa busca valors impossibles, com una ratxa de 300 km/h, i els canvia per un de creïble. <span id="howFix"></span></dd></div>
+      <div><dt>I si cau internet a casa?</dt><dd>La web continua en línia amb l’última lectura rebuda. La placa de dins està programada per guardar fins a 7 dies de mesures i enviar-les després.</dd></div>
+      <div><dt>D’on surten les conclusions?</dt><dd>De regles fixes que comparen les lectures amb ahir, l’historial, la previsió i el clima de 1991 a 2020.</dd></div>
+      <div><dt>Quantes dades hi ha?</dt><dd><span id="howDays">Tots els dies mesurats.</span> Cada dia es guarda en un fitxer, tal com ha arribat, i les correccions es fan a part.</dd></div>
+      <div><dt>On són les claus?</dt><dd>Ni a la web ni al codi públic. Es guarden a part, només on fan falta.</dd></div>
+    </dl>
+    <h3>Tecnologies</h3>
+    <dl class="tech">
+      <div><dt>Web</dt><dd>HTML, CSS i JavaScript, sense cap llibreria. Els gràfics són SVG.</dd></div>
+      <div><dt>Recollida de dades</dt><dd>JavaScript amb Node.js</dd></div>
+      <div><dt>Programa de la placa</dt><dd>C++ amb Arduino, sobre un xip ESP32-C6</dd></div>
+      <div><dt>On es desen les dades</dt><dd>Fitxers CSV per a fora, base de dades SQL per a dins</dd></div>
+      <div><dt>Previsió i clima</dt><dd>Open-Meteo</dd></div>
+    </dl>
+  </section>
 </main>
 <footer class="wrap foot"><p>Lectures de l’estació <a id="stLink" href="https://www.wunderground.com/dashboard/pws/ILLIDE13">ILLIDE13</a> a Weather Underground, actualitzades cada 12 minuts, més o menys. Previsió i clima de referència d’<a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p><p>Les conclusions es calculen automàticament i són orientatives. Per a avisos oficials, consulta el <a href="https://www.meteo.cat/">Servei Meteorològic de Catalunya</a>.</p></footer>
 <div id="tip" class="tip" hidden></div>
