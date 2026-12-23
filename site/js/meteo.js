@@ -1,4 +1,6 @@
 // Càlculs meteorològics i astronòmics. Funcions pures, sense DOM.
+import { T } from './i18n.js';
+
 const RAD = Math.PI / 180;
 
 export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -25,12 +27,12 @@ export const daysBetween = (a, b) =>
 
 /** Posició del sol (graus), algorisme simplificat de la NOAA. */
 export function sunPosition(ms, lat, lon) {
-  const T = (ms / 864e5 + 2440587.5 - 2451545) / 36525;
-  const L = (280.46646 + 36000.76983 * T) % 360;
-  const M = 357.52911 + 35999.05029 * T;
+  const century = (ms / 864e5 + 2440587.5 - 2451545) / 36525;
+  const L = (280.46646 + 36000.76983 * century) % 360;
+  const M = 357.52911 + 35999.05029 * century;
   const C = 1.914602 * Math.sin(M * RAD) + 0.019993 * Math.sin(2 * M * RAD);
   const lambda = L + C - 0.00569;
-  const eps = 23.439 - 0.013 * T;
+  const eps = 23.439 - 0.013 * century;
   const decl = Math.asin(Math.sin(eps * RAD) * Math.sin(lambda * RAD));
   const y = Math.tan((eps / 2) * RAD) ** 2;
   const e = 0.016708634;
@@ -61,8 +63,8 @@ export function moonPhase(ms) {
   return (((days / 29.530588853) % 1) + 1) % 1;
 }
 export function moonName(p) {
-  return ['lluna nova', 'lluna creixent', 'quart creixent', 'gibosa creixent',
-    'lluna plena', 'gibosa minvant', 'quart minvant', 'lluna minvant'][Math.round(p * 8) % 8];
+  return [T`lluna nova`, T`lluna creixent`, T`quart creixent`, T`gibosa creixent`,
+    T`lluna plena`, T`gibosa minvant`, T`quart minvant`, T`lluna minvant`][Math.round(p * 8) % 8];
 }
 
 /** Radiació esperada amb cel serè (W/m²), model de Haurwitz. */
@@ -81,14 +83,12 @@ export function boilingPoint(seaLevelHpa, elevation) {
   return 1 / (1 / 373.15 - (8.314 * Math.log(p / 1013.25)) / 40660) - 273.15;
 }
 
-const WINDS = ['tramuntana', 'gregal', 'llevant', 'xaloc', 'migjorn', 'garbí', 'ponent', 'mestral'];
-const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 const sector = (deg) => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
-export const windName = (deg) => WINDS[sector(deg)];
-export const windPoint = (deg) => POINTS[sector(deg)];
+export const windName = (deg) => [T`tramuntana`, T`gregal`, T`llevant`, T`xaloc`, T`migjorn`, T`garbí`, T`ponent`, T`mestral`][sector(deg)];
+export const windPoint = (deg) => [T`N`, T`NE`, T`E`, T`SE`, T`S`, T`SO`, T`O`, T`NO`][sector(deg)];
 export function windForce(kmh) {
-  const steps = [[2, 'calma'], [12, 'brisa molt fluixa'], [20, 'brisa suau'], [29, 'vent moderat'],
-    [39, 'vent viu'], [50, 'vent fort'], [62, 'vent molt fort'], [Infinity, 'temporal']];
+  const steps = [[2, T`calma`], [12, T`brisa molt fluixa`], [20, T`brisa suau`], [29, T`vent moderat`],
+    [39, T`vent viu`], [50, T`vent fort`], [62, T`vent molt fort`], [Infinity, T`temporal`]];
   return steps.find(([max]) => kmh < max)[1];
 }
 

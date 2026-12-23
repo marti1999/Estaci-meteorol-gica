@@ -33,6 +33,13 @@ a{color:inherit;text-underline-offset:3px}
 @keyframes cau200{to{transform:translateY(200px)}}@keyframes cau300{to{transform:translateY(300px)}}
 .hero-in{position:relative;text-shadow:0 1px 14px #0a173073;min-height:clamp(470px,66svh,620px);padding-block:max(18px,env(safe-area-inset-top)) 190px}
 .topline{display:flex;justify-content:space-between;gap:16px;font-size:15px}.topline strong{font-size:17px}
+.topline strong{white-space:nowrap}@media(max-width:350px){.topline{gap:8px;font-size:13px}.topline strong{font-size:15px}}
+.traduint body{visibility:hidden}
+.topline #updated{margin-left:auto;text-align:right}
+/* El codi es veu sempre curt; la llista del sistema, a sobre i transparent, porta els noms sencers. */
+.idioma{position:relative;flex:none;align-self:flex-start;font-weight:600}.idioma>span::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 7px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.idioma select{position:absolute;inset:-12px -10px;width:calc(100% + 20px);opacity:0;cursor:pointer;font-size:16px;color:var(--ink);background:var(--bg)}
+.idioma:has(select:focus-visible){outline:2px solid;outline-offset:4px;border-radius:4px}
 .demo{text-shadow:none;display:inline-block;margin-top:14px;padding:5px 12px;border-radius:8px;background:#ffcb45;color:#13212e;font-size:14px;font-weight:600}
 .now{margin-top:clamp(18px,4vh,44px)}
 .temp{font-size:clamp(92px,17vw,168px);line-height:.95;font-weight:600;letter-spacing:-.045em;margin-left:-.04em}

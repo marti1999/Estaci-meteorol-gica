@@ -20,7 +20,7 @@ export function stamp(dir) {
     writeFileSync(file, text);
   };
   edit(page, /((?:href|src)="(?:styles\.css|js\/[\w-]+\.js))(")/g, 2);
-  for (const f of scripts) edit(f, /(from '\.\/[\w-]+\.js)(')/g, 0);
+  for (const f of scripts) edit(f, /((?:from |import\()'\.\/[\w-]+\.js)(')/g, 0);
   return v;
 }
 

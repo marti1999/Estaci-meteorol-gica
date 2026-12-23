@@ -7,6 +7,20 @@
 <meta name="description" content="El temps ara mateix a Lliçà de Vall, amb conclusions, previsió, historial i rècords d'una estació pròpia.">
 <meta name="theme-color" content="#14406f">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Idioma: ?idioma=, el que s'ha triat a mà o el del dispositiu. Si no en tenim cap, anglès.
+(function (page) {
+  var saved = null;
+  try { saved = localStorage.getItem('idioma'); } catch (e) { /* sense permís per desar res */ }
+  var wanted = [new URLSearchParams(location.search).get('idioma'), saved].concat(navigator.languages || navigator.language);
+  page.lang = wanted.map(function (l) { return String(l).slice(0, 2).toLowerCase(); }).find(function (l) { return ['ca', 'es', 'en'].includes(l); }) || 'en';
+  if (page.lang === 'ca') return;
+  document.querySelector('link[rel=manifest]').href = 'manifest.' + page.lang + '.webmanifest';
+  // Amaga la pàgina fins que js/i18n.js l'hagi traduïda, i mai més de 4 segons.
+  page.classList.add('traduint');
+  setTimeout(function () { page.classList.remove('traduint'); }, 4000);
+})(document.documentElement);
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +32,7 @@
 <header id="hero" class="hero">
   <div id="scene" class="scene" aria-hidden="true"></div>
   <div class="wrap hero-in">
-    <div class="topline"><strong id="place">Lliçà de Vall</strong><span id="updated" role="status">Carregant…</span></div>
+    <div class="topline"><strong id="place">Lliçà de Vall</strong><span id="updated" role="status">Carregant…</span><span class="idioma"><span id="langNow" aria-hidden="true" translate="no">CA</span><select id="lang" aria-label="Idioma" translate="no"><option value="ca" lang="ca">Català</option><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></span></div>
     <p id="demo" class="demo" hidden>Dades d’exemple: encara no són les de l’estació</p>
     <div class="now">
       <p class="temp" id="temp" aria-label="Temperatura actual">–</p>
@@ -141,7 +155,7 @@
 </main>
 <footer class="wrap foot"><p>Lectures de l’estació <a id="stLink" href="https://www.wunderground.com/dashboard/pws/ILLIDE13">ILLIDE13</a> a Weather Underground, actualitzades cada 12 minuts, més o menys. Previsió i clima de referència d’<a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p><p>Les conclusions es calculen automàticament i són orientatives. Per a avisos oficials, consulta el <a href="https://www.meteo.cat/">Servei Meteorològic de Catalunya</a>.</p></footer>
 <div id="tip" class="tip" hidden></div>
-<noscript>Aquesta pàgina necessita JavaScript per mostrar les dades.</noscript>
+<noscript>Aquesta pàgina necessita JavaScript per mostrar les dades. · Esta página necesita JavaScript para mostrar los datos. · This page needs JavaScript to show the data.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

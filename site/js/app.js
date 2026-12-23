@@ -1,5 +1,6 @@
 import { isNum, addDays, windPoint, windName, daysBetween } from './meteo.js';
-import { article, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday, capital, plural } from './format.js';
+import { onDay, since, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday, capital, plural } from './format.js';
+import { T, lang } from './i18n.js';
 import * as I from './insights.js';
 import * as P from './period.js';
 import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
@@ -13,11 +14,11 @@ import { setupMenu } from './menu.js';
 const $ = (id) => document.getElementById(id);
 const REFRESH = 5 * 60 * 1000;
 const SERIES = [
-  { key: 'temp', name: 'Temperatura', unit: '°C' }, { key: 'hum', name: 'Humitat', unit: '%' }, { key: 'wind', name: 'Vent', unit: 'km/h', zero: true, min: 5, smooth: 60 },
-  { key: 'press', name: 'Pressió', unit: 'hPa' }, { key: 'rain', name: 'Pluja', unit: 'mm', zero: true }, { key: 'solar', name: 'Sol', unit: 'W/m²', zero: true, min: 100 },
-  { key: 'uv', name: 'Índex UV', unit: 'UV', zero: true, min: 3 }, { key: 'dew', name: 'Punt de rosada', unit: '°C' },
+  { key: 'temp', name: T`Temperatura`, unit: '°C' }, { key: 'hum', name: T`Humitat`, unit: '%' }, { key: 'wind', name: T`Vent`, unit: 'km/h', zero: true, min: 5, smooth: 60 },
+  { key: 'press', name: T`Pressió`, unit: 'hPa' }, { key: 'rain', name: T`Pluja`, unit: 'mm', zero: true }, { key: 'solar', name: T`Sol`, unit: 'W/m²', zero: true, min: 100 },
+  { key: 'uv', name: T`Índex UV`, unit: 'UV', zero: true, min: 3 }, { key: 'dew', name: T`Punt de rosada`, unit: '°C' },
 ];
-const RANGES = [[30, '30 dies'], [90, '90 dies'], [365, '1 any'], [Infinity, 'Tot']];
+const RANGES = [[30, T`30 dies`], [90, T`90 dies`], [365, T`1 any`], [Infinity, T`Tot`]];
 let data, ctx, series = SERIES[0], range = 30;
 let period = null, per = null; // dates triades i el seu resum; sense dates, la pàgina és en directe
 let zoom = []; // agrupacions obertes a l'historial, de la més gran a la més petita
@@ -33,34 +34,34 @@ const ico = (name) => { const t = document.createElement('template'); t.innerHTM
 
 function hero() {
   if (per) { periodHero(); return; }
-  $('temp').setAttribute('aria-label', 'Temperatura actual');
+  $('temp').setAttribute('aria-label', T`Temperatura actual`);
   const { cur, sum, st } = ctx;
   $('place').textContent = st.place;
   $('demo').hidden = !data.demo;
-  $('updated').textContent = isNum(cur.epoch) ? `${ctx.stale ? 'Última lectura' : 'Actualitzat'} ${ctx.ageMin > 1440 ? article('el', dayShort(new Date(cur.epoch * 1000).toISOString().slice(0, 10))) : `a les ${clockMs(cur.epoch * 1000, st.tz)}`}` : 'Sense lectures';
+  $('updated').textContent = isNum(cur.epoch) ? `${ctx.stale ? T`Última lectura` : T`Actualitzat`} ${ctx.ageMin > 1440 ? onDay(dayShort(new Date(cur.epoch * 1000).toISOString().slice(0, 10))) : T`a les ${clockMs(cur.epoch * 1000, st.tz)}`}` : T`Sense lectures`;
   $('temp').replaceChildren(num(cur.temp), h('sup', '', '°'));
   $('headline').textContent = I.headline(ctx);
   const bits = [];
-  if (isNum(cur.feels) && Math.abs(cur.feels - cur.temp) >= 1) bits.push(`Sensació de ${deg(cur.feels)}`);
-  if (isNum(sum.tmin)) bits.push(`Avui: mínima ${deg(sum.tmin)}, màxima ${deg(sum.tmax)}`);
+  if (isNum(cur.feels) && Math.abs(cur.feels - cur.temp) >= 1) bits.push(T`Sensació de ${deg(cur.feels)}`);
+  if (isNum(sum.tmin)) bits.push(T`Avui: mínima ${deg(sum.tmin)}, màxima ${deg(sum.tmax)}`);
   $('range').textContent = bits.join('. ');
-  document.title = isNum(cur.temp) ? `${deg(cur.temp)} a ${st.place}` : `El temps a ${st.place}`;
+  document.title = isNum(cur.temp) ? T`${deg(cur.temp)} a ${st.place}` : T`El temps a ${st.place}`;
 }
 
 function insights() {
   const all = (per ? P.periodInsights(per) : I.insights(ctx)).slice(0, 7);
   $('insights').replaceChildren(...(all.length ? all.map((x, i) => h('article', `ins ${x.tone}${i ? '' : ' top'}`, ico(x.icon), h('h3', '', x.title), h('p', '', x.text)))
-    : [h('p', 'empty', per ? 'No hi ha lectures d’aquestes dates.' : 'Tot tranquil: ara mateix no hi ha res destacable.')]));
+    : [h('p', 'empty', per ? T`No hi ha lectures d’aquestes dates.` : T`Tot tranquil: ara mateix no hi ha res destacable.`)]));
 }
 
 function activities() {
   const a = per ? [] : I.activities(ctx);
   $('moment').hidden = !a.length;
-  $('activities').replaceChildren(...a.map((x) => h('li', x.level === 2 ? 'yes' : '', ico(x.icon), h('h3', '', x.name), h('p', '', h('b', '', `${x.label ?? ['Ara no', 'Regular', 'Sí'][x.level]}.`), ` ${x.why}`))));
+  $('activities').replaceChildren(...a.map((x) => h('li', x.level === 2 ? 'yes' : '', ico(x.icon), h('h3', '', x.name), h('p', '', h('b', '', `${x.label ?? [T`Ara no`, T`Regular`, T`Sí`][x.level]}.`), ` ${x.why}`))));
 }
 
 function compass(dir) {
-  const s = el('svg', { class: 'compass', viewBox: '0 0 52 52', role: 'img', 'aria-label': `Vent del ${windPoint(dir)}` });
+  const s = el('svg', { class: 'compass', viewBox: '0 0 52 52', role: 'img', 'aria-label': T`Vent del ${windPoint(dir)}` });
   s.append(el('circle', { cx: 26, cy: 26, r: 22, fill: 'none', stroke: 'var(--line)', 'stroke-width': 3 }), el('path', { d: 'M26 36 20 12 26 16 32 12Z', fill: 'var(--today)', transform: `rotate(${dir} 26 26)` }));
   return s;
 }
@@ -74,7 +75,7 @@ function showSeries(key) {
 /** Nom de la targeta com a botó: tota la targeta obre el gràfic de la seva mesura. */
 function opener(label, key) {
   const b = h('button', 'obre', label, ico('next'));
-  b.type = 'button'; b.title = 'Mostra’n el gràfic';
+  b.type = 'button'; b.title = T`Mostra’n el gràfic`;
   b.onclick = () => showSeries(key);
   return b;
 }
@@ -86,12 +87,12 @@ function metrics() {
   const { cur, today } = ctx, v = I.verdicts(ctx);
   const card = metric(today, undefined, true);
   $('metrics').replaceChildren(
-    card('Humitat', num(cur.hum, 0), '%', v.hum, 'hum'),
-    card('Vent', num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
-    card('Pluja d’avui', num(cur.rain), 'mm', v.rain, 'rain', true),
-    card('Pressió', num(cur.press, 0), 'hPa', v.press, 'press'),
-    card('Índex UV', num(cur.uv, 0), '', isNum(cur.solar) ? `${v.uv}. Sol: ${num(cur.solar, 0)} W/m²` : v.uv, 'solar', true),
-    card('Punt de rosada', num(cur.dew), '°C', v.dew, 'dew'),
+    card(T`Humitat`, num(cur.hum, 0), '%', v.hum, 'hum'),
+    card(T`Vent`, num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
+    card(T`Pluja d’avui`, num(cur.rain), 'mm', v.rain, 'rain', true),
+    card(T`Pressió`, num(cur.press, 0), 'hPa', v.press, 'press'),
+    card(T`Índex UV`, num(cur.uv, 0), '', isNum(cur.solar) ? T`${v.uv}. Sol: ${num(cur.solar, 0)} W/m²` : v.uv, 'solar', true),
+    card(T`Punt de rosada`, num(cur.dew), '°C', v.dew, 'dew'),
   );
 }
 
@@ -104,22 +105,22 @@ function pills(box, items, current, pick) {
   }));
 }
 // El vent canvia a cada lectura: sense mitjana, les dues línies són només dents de serra.
-const dayUnit = (s) => (s.key === 'rain' ? 'mm acumulats' : s.smooth ? `${s.unit}, mitjana de ${s.smooth} minuts` : s.unit);
+const dayUnit = (s) => (s.key === 'rain' ? T`mm acumulats` : s.smooth ? T`${s.unit}, mitjana de ${s.smooth} minuts` : s.unit);
 function day() {
   if (per) { periodChart(); return; }
-  $('dayTitle').textContent = 'Avui comparat amb ahir'; $('keyA').textContent = 'Avui'; $('keyB').textContent = 'Ahir'; $('keyBox').hidden = false;
+  $('dayTitle').textContent = T`Avui comparat amb ahir`; $('keyA').textContent = T`Avui`; $('keyB').textContent = T`Ahir`; $('keyBox').hidden = false;
   $('unit').textContent = dayUnit(series); $('dotKey').hidden = !series.smooth; dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
 }
 
 function forecast() {
   const f = (ctx.forecast?.daily ?? []).filter((d) => d.d >= ctx.date && isNum(d.tmin) && isNum(d.tmax));
-  if (!f.length) { $('forecast').replaceChildren(h('li', 'empty', 'Ara mateix no hi ha previsió disponible.')); return; }
+  if (!f.length) { $('forecast').replaceChildren(h('li', 'empty', T`Ara mateix no hi ha previsió disponible.`)); return; }
   const lo = Math.min(...f.map((d) => d.tmin)), span = Math.max(...f.map((d) => d.tmax)) - lo || 1;
   $('forecast').replaceChildren(...f.map((d) => {
     const [ic, name] = weatherIcon(d.code);
     const bar = h('i', ''); bar.style.left = `${((d.tmin - lo) / span) * 100}%`; bar.style.right = `${(1 - (d.tmax - lo) / span) * 100}%`;
     const g = ico(ic); g.removeAttribute('aria-hidden'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', name);
-    return h('li', '', h('span', 'd', d.d === ctx.date ? 'Avui' : d.d === addDays(ctx.date, 1) ? 'Demà' : capital(weekday(d.d))), g,
+    return h('li', '', h('span', 'd', d.d === ctx.date ? T`Avui` : d.d === addDays(ctx.date, 1) ? T`Demà` : capital(weekday(d.d))), g,
       h('span', 'r', d.rain >= 0.1 || d.prob >= 20 ? `${num(d.rain)} mm, ${num(d.prob, 0)}%` : ''), h('span', 'lo', deg(d.tmin, 0)), h('span', 'bar', bar), h('span', 'hi', deg(d.tmax, 0)));
   }));
 }
@@ -142,12 +143,12 @@ async function loadPoints(d) {
 function periodHero() {
   $('place').textContent = ctx.st.place;
   $('demo').hidden = !data.demo;
-  $('updated').textContent = per.single ? 'Dia seleccionat' : 'Dates seleccionades';
-  $('temp').setAttribute('aria-label', 'Temperatura mitjana');
+  $('updated').textContent = per.single ? T`Dia seleccionat` : T`Dates seleccionades`;
+  $('temp').setAttribute('aria-label', T`Temperatura mitjana`);
   $('temp').replaceChildren(num(per.sum.tavg), h('sup', '', '°'));
   $('headline').textContent = P.periodHeadline(per);
   $('range').textContent = P.periodRange(per);
-  document.title = `${capital(P.periodName(per))} a ${ctx.st.place}`;
+  document.title = T`${capital(P.periodName(per))} a ${ctx.st.place}`;
 }
 
 function periodMetrics() {
@@ -156,25 +157,25 @@ function periodMetrics() {
   const card = metric(src, single ? 45 : (1440 / (n - 1)) * 1.5, true);
   const span = (k, unit, digits = 0) => {
     const v = src.map((p) => p[k]).filter(isNum);
-    return v.length ? `${single ? 'Entre' : 'Mitjanes diàries, entre'} ${num(Math.min(...v), digits)} i ${num(Math.max(...v), digits)}${unit}` : 'Sense lectures';
+    return v.length ? single ? T`Entre ${num(Math.min(...v), digits)} i ${num(Math.max(...v), digits)}${unit}` : T`Mitjanes diàries, entre ${num(Math.min(...v), digits)} i ${num(Math.max(...v), digits)}${unit}` : T`Sense lectures`;
   };
   const wet = per.wet.length;
   $('metrics').replaceChildren(
-    card('Humitat mitjana', num(sum.hum, 0), '%', span('hum', ' %'), 'hum'),
-    card('Vent mitjà', num(sum.wind), 'km/h', isNum(sum.gust) ? `Ratxa màxima: ${num(sum.gust, 0)} km/h` : 'Sense lectures', 'wind', true),
-    card('Pluja', num(sum.rain), 'mm', !isNum(sum.rain) ? 'Sense lectures' : single ? (sum.rain > 0 ? 'Va ploure' : 'No va ploure') : wet ? `Va ploure ${plural(wet, 'dia', 'dies')}` : 'Cap dia de pluja', 'rain', true),
-    card('Pressió mitjana', num(sum.press, 0), 'hPa', span('press', ' hPa'), 'press'),
-    card('Índex UV màxim', num(sum.uv, 0), '', isNum(sum.solar) ? `Sol màxim: ${num(sum.solar, 0)} W/m²` : 'Sense lectures', 'solar', true),
-    card('Punt de rosada mitjà', num(sum.dew), '°C', span('dew', '°', 1), 'dew'),
+    card(T`Humitat mitjana`, num(sum.hum, 0), '%', span('hum', ' %'), 'hum'),
+    card(T`Vent mitjà`, num(sum.wind), 'km/h', isNum(sum.gust) ? T`Ratxa màxima: ${num(sum.gust, 0)} km/h` : T`Sense lectures`, 'wind', true),
+    card(T`Pluja`, num(sum.rain), 'mm', !isNum(sum.rain) ? T`Sense lectures` : single ? (sum.rain > 0 ? T`Va ploure` : T`No va ploure`) : wet ? T`Va ploure ${plural(wet, T`dia`, T`dies`)}` : T`Cap dia de pluja`, 'rain', true),
+    card(T`Pressió mitjana`, num(sum.press, 0), 'hPa', span('press', ' hPa'), 'press'),
+    card(T`Índex UV màxim`, num(sum.uv, 0), '', isNum(sum.solar) ? T`Sol màxim: ${num(sum.solar, 0)} W/m²` : T`Sense lectures`, 'solar', true),
+    card(T`Punt de rosada mitjà`, num(sum.dew), '°C', span('dew', '°', 1), 'dew'),
   );
 }
 
-const DAILY_UNIT = { temp: '°C, mitjana de cada dia', hum: '%, mitjana de cada dia', wind: 'km/h, mitjana de cada dia', press: 'hPa, mitjana de cada dia', rain: 'mm acumulats', solar: 'W/m², màxim de cada dia', uv: 'UV, màxim de cada dia', dew: '°C, mitjana de cada dia' };
+const DAILY_UNIT = { temp: T`°C, mitjana de cada dia`, hum: T`%, mitjana de cada dia`, wind: T`km/h, mitjana de cada dia`, press: T`hPa, mitjana de cada dia`, rain: T`mm acumulats`, solar: T`W/m², màxim de cada dia`, uv: T`UV, màxim de cada dia`, dew: T`°C, mitjana de cada dia` };
 function periodChart() {
   const { single, before, from, n } = per;
   const has = single ? per.prevPoints.length : per.prev.length;
-  const names = single ? [dayShort(from), dayShort(before.from)] : ['Aquestes dates', 'Període anterior'];
-  $('dayTitle').textContent = single ? 'Comparat amb el dia anterior' : 'Comparat amb el període anterior';
+  const names = single ? [dayShort(from), dayShort(before.from)] : [T`Aquestes dates`, T`Període anterior`];
+  $('dayTitle').textContent = single ? T`Comparat amb el dia anterior` : T`Comparat amb el període anterior`;
   $('keyA').textContent = names[0]; $('keyB').textContent = single ? names[1] : P.periodName(before);
   $('keyBox').hidden = !has;
   if (single) {
@@ -193,14 +194,14 @@ function modeUi() {
   document.documentElement.classList.toggle('dated', on);
   $('picked').hidden = !on;
   $('previsio').hidden = $('navFc').hidden = $('ranges').hidden = on;
-  $('insTitle').textContent = on ? 'Què va passar' : 'Què has de saber';
-  $('metTitle').textContent = !on ? 'Ara mateix' : per.single ? 'Dia seleccionat' : 'Dates seleccionades';
-  $('navNow').textContent = on ? 'Dades' : 'Ara';
-  $('navDay').textContent = on ? 'Comparació' : 'Avui i ahir';
+  $('insTitle').textContent = on ? T`Què va passar` : T`Què has de saber`;
+  $('metTitle').textContent = !on ? T`Ara mateix` : per.single ? T`Dia seleccionat` : T`Dates seleccionades`;
+  $('navNow').textContent = on ? T`Dades` : T`Ara`;
+  $('navDay').textContent = on ? T`Comparació` : T`Avui i ahir`;
   syncMenu();
   if (!on) return;
   $('pickName').textContent = capital(P.periodName(per));
-  $('pickName').setAttribute('aria-label', `${P.periodName(per)}. Canvia les dates`);
+  $('pickName').setAttribute('aria-label', T`${P.periodName(per)}. Canvia les dates`);
   $('pickPrev').disabled = !P.clamp(P.shift(per, -1), firstDay(), ctx.date);
   $('pickNext').disabled = !P.clamp(P.shift(per, 1), firstDay(), ctx.date);
 }
@@ -254,7 +255,7 @@ function crumbs(view) {
   const box = $('crumbs');
   box.classList.toggle('open', zoom.length > 0);
   if (!zoom.length) {
-    box.replaceChildren(h('span', '', view.unit === 'hour' ? 'Cada barra és una hora.' : `Fes clic en una barra per veure-la per ${view.unit === 'day' ? 'hores' : 'dies'}.`));
+    box.replaceChildren(h('span', '', view.unit === 'hour' ? T`Cada barra és una hora.` : T`Fes clic en una barra per veure-la per ${view.unit === 'day' ? T`hores` : T`dies`}.`));
     return;
   }
   const root = period ? capital(P.periodName(period)) : RANGES.find(([v]) => v === range)[1];
@@ -266,7 +267,7 @@ function crumbs(view) {
     return [b, ico('next')];
   });
   if (view.from !== ctx.date) {
-    const all = h('button', 'whole', 'Mostra aquestes dates a tota la pàgina');
+    const all = h('button', 'whole', T`Mostra aquestes dates a tota la pàgina`);
     all.type = 'button';
     all.onclick = () => { setPeriod({ from: view.from, to: view.to }); scrollTo({ top: 0 }); };
     kids.push(all);
@@ -275,31 +276,31 @@ function crumbs(view) {
 }
 
 // Les altres mesures: una fila plegada per cada una, amb el gràfic a dins. `line` és el valor de la miniatura.
-const windText = (rose) => { const w = P.mainWind(rose); return w ? `${capital(windName(w.i * 45))} (${windPoint(w.i * 45)}), ${num(w.share * 100, 0)} % del vent` : 'Sense vent'; };
+const windText = (rose) => { const w = P.mainWind(rose); return w ? T`${capital(windName(w.i * 45))} (${windPoint(w.i * 45)}), ${num(w.share * 100, 0)} % del vent` : T`Sense vent`; };
 const maxOf = (bars, k) => { const v = bars.map((b) => b[k]).filter(isNum); return v.length ? Math.max(...v) : null; };
 const allRoses = (bars) => bars.map((b) => b.rose).filter(Boolean).reduce((a, q) => (a ? a.map((v, i) => v + q[i]) : q), null);
-const fromTo = (bars, lo, hi, unit) => { const a = bars.map((b) => b[lo]).filter(isNum), b = maxOf(bars, hi); return a.length ? `De ${num(Math.min(...a), 0)} a ${num(b, 0)}${unit}` : 'Sense lectures'; };
-const top = (bars, k, unit) => { const v = maxOf(bars, k); return isNum(v) ? `Màxim: ${num(v, 0)}${unit}` : 'Sense lectures'; };
+const fromTo = (bars, lo, hi, unit) => { const a = bars.map((b) => b[lo]).filter(isNum), b = maxOf(bars, hi); return a.length ? T`De ${num(Math.min(...a), 0)} a ${num(b, 0)}${unit}` : T`Sense lectures`; };
+const top = (bars, k, unit) => { const v = maxOf(bars, k); return isNum(v) ? T`Màxim: ${num(v, 0)}${unit}` : T`Sense lectures`; };
 const MORE = [
-  { name: 'Humitat i punt de rosada', info: 'hum', color: 'var(--rain)', line: (b) => b.hum, sum: (l) => `${fromTo(l, 'hmin', 'hmax', ' %')}. Rosada: ${fromTo(l, 'dmin', 'dmax', '°').toLowerCase()}`,
-    keys: [['box', 'Humitat, de mínima a màxima, %'], ['', 'Punt de rosada mitjà, °C (eix dret)', 'var(--good)']], draw: rangeHistory, lo: 'hmin', hi: 'hmax', avg: 'hum', unit: ' %', dig: 0, max: 100,
-    second: { key: 'dew', line: true, color: 'var(--good)' }, more: (d) => (isNum(d.dew) ? `\nPunt de rosada: ${deg(d.dew)}` : '') },
-  { name: 'Vent i ratxes, km/h', info: 'wind', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? `Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : 'Sense lectures'), keys: [['box', 'Vent mitjà (eix esquerre)'], ['point', 'Ratxa màxima (eix dret)', 'var(--today)']], draw: columnHistory, key: 'wind', second: { key: 'gust', min: 5, color: 'var(--today)' }, min: 1, text: (d) => `Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
-  { name: 'Direcció del vent', info: 'dir', color: 'var(--air)', line: (b) => P.mainWind(b.rose)?.i ?? null, sum: (l) => windText(allRoses(l)), keys: [['box', 'Com més intens, més vent d’aquella direcció']], draw: roseHistory, text: (d) => windText(d.rose) },
-  { name: 'Pressió, hPa', info: 'press', color: 'var(--press)', line: (b) => b.press, sum: (l) => fromTo(l, 'pmin', 'pmax', ' hPa'), keys: [['box', 'De mínima a màxima']], draw: rangeHistory, lo: 'pmin', hi: 'pmax', avg: 'press', unit: ' hPa' },
-  { name: 'Radiació solar i índex UV', info: 'solar', color: 'var(--ray)', zero: true, line: (b) => b.solar, sum: (l) => `${top(l, 'solar', ' W/m²')}${isNum(maxOf(l, 'uv')) ? `. UV: ${num(maxOf(l, 'uv'), 0)}` : ''}`, keys: [['box', 'Radiació màxima, W/m²'], ['point', 'Índex UV màxim (eix dret)', 'var(--press)']], draw: columnHistory, key: 'solar', min: 100, dig: 0,
-    second: { key: 'uv', when: (d) => d.uv > 0, min: 3, color: 'var(--press)' }, text: (d) => `Radiació: ${num(d.solar, 0)} W/m²\nÍndex UV: ${num(d.uv, 0)}` },
-  { name: 'Energia solar, kWh/m²', info: 'kwh', color: 'var(--ray)', zero: true, line: (b) => b.kwh, sum: (l) => { const v = l.map((b) => b.kwh).filter(isNum); return v.length ? `Total: ${num(v.reduce((a, b) => a + b, 0))} kWh/m²` : 'Sense lectures'; }, keys: [['box', 'Total rebut']], draw: columnHistory, key: 'kwh', min: 0.5, text: (d) => `Total: ${num(d.kwh, 2)} kWh/m²` },
+  { name: T`Humitat i punt de rosada`, info: 'hum', color: 'var(--rain)', line: (b) => b.hum, sum: (l) => T`${fromTo(l, 'hmin', 'hmax', ' %')}. Rosada: ${fromTo(l, 'dmin', 'dmax', '°').toLowerCase()}`,
+    keys: [['box', T`Humitat, de mínima a màxima, %`], ['', T`Punt de rosada mitjà, °C (eix dret)`, 'var(--good)']], draw: rangeHistory, lo: 'hmin', hi: 'hmax', avg: 'hum', unit: ' %', dig: 0, max: 100,
+    second: { key: 'dew', line: true, color: 'var(--good)' }, more: (d) => (isNum(d.dew) ? T`\nPunt de rosada: ${deg(d.dew)}` : '') },
+  { name: T`Vent i ratxes, km/h`, info: 'wind', color: 'var(--air)', zero: true, line: (b) => b.gust, sum: (l) => (isNum(maxOf(l, 'gust')) ? T`Ratxa màxima: ${num(maxOf(l, 'gust'), 0)} km/h` : T`Sense lectures`), keys: [['box', T`Vent mitjà (eix esquerre)`], ['point', T`Ratxa màxima (eix dret)`, 'var(--today)']], draw: columnHistory, key: 'wind', second: { key: 'gust', min: 5, color: 'var(--today)' }, min: 1, text: (d) => T`Vent mitjà: ${num(d.wind)} km/h\nRatxa: ${num(d.gust)} km/h` },
+  { name: T`Direcció del vent`, info: 'dir', color: 'var(--air)', line: (b) => P.mainWind(b.rose)?.i ?? null, sum: (l) => windText(allRoses(l)), keys: [['box', T`Com més intens, més vent d’aquella direcció`]], draw: roseHistory, text: (d) => windText(d.rose) },
+  { name: T`Pressió, hPa`, info: 'press', color: 'var(--press)', line: (b) => b.press, sum: (l) => fromTo(l, 'pmin', 'pmax', ' hPa'), keys: [['box', T`De mínima a màxima`]], draw: rangeHistory, lo: 'pmin', hi: 'pmax', avg: 'press', unit: ' hPa' },
+  { name: T`Radiació solar i índex UV`, info: 'solar', color: 'var(--ray)', zero: true, line: (b) => b.solar, sum: (l) => `${top(l, 'solar', ' W/m²')}${isNum(maxOf(l, 'uv')) ? `. UV: ${num(maxOf(l, 'uv'), 0)}` : ''}`, keys: [['box', T`Radiació màxima, W/m²`], ['point', T`Índex UV màxim (eix dret)`, 'var(--press)']], draw: columnHistory, key: 'solar', min: 100, dig: 0,
+    second: { key: 'uv', when: (d) => d.uv > 0, min: 3, color: 'var(--press)' }, text: (d) => T`Radiació: ${num(d.solar, 0)} W/m²\nÍndex UV: ${num(d.uv, 0)}` },
+  { name: T`Energia solar, kWh/m²`, info: 'kwh', color: 'var(--ray)', zero: true, line: (b) => b.kwh, sum: (l) => { const v = l.map((b) => b.kwh).filter(isNum); return v.length ? T`Total: ${num(v.reduce((a, b) => a + b, 0))} kWh/m²` : T`Sense lectures`; }, keys: [['box', T`Total rebut`]], draw: columnHistory, key: 'kwh', min: 0.5, text: (d) => T`Total: ${num(d.kwh, 2)} kWh/m²` },
 ];
 const INFO = {
-  temp: 'Cada barra va de la temperatura mínima a la màxima.\n\nLa sensació tèrmica és la temperatura que nota el cos: el vent la fa baixar quan fa fred, i la humitat la fa pujar quan fa calor. Només es dibuixa quan surt de la barra.\n\nLa franja grisa és el que és habitual en aquestes dates.',
-  rain: '1 mm de pluja és 1 litre d’aigua per metre quadrat.\n\nLa intensitat és el ritme amb què queia en el moment més fort. Fins a 2 mm/h la pluja és feble, i a partir de 15, forta.',
-  hum: 'La humitat diu com de ple de vapor està l’aire: al 100 % ja no n’hi cap més.\n\nEl punt de rosada és la temperatura a què aquest vapor es tornaria aigua. Serveix per saber si fa xafogor: per sota de 10° l’aire és sec, i per sobre de 16° ja es nota carregat.',
-  wind: 'El vent mitjà és la velocitat de tota l’estona, també quan no en feia. La ratxa és el cop de vent més fort, que dura pocs segons.\n\nCada un té la seva escala: un punt i una barra a la mateixa alçada no volen dir la mateixa velocitat.',
-  dir: 'És la direcció d’on ve el vent, no cap on va. Cada columna reparteix el vent d’aquella estona entre les vuit direccions.',
-  press: 'És el pes de l’aire que tenim a sobre, ajustat al nivell del mar. Alta i estable sol voler dir bon temps. Si baixa de pressa, sol venir vent o pluja.',
-  solar: 'La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.',
-  kwh: 'És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar.',
+  temp: T`Cada barra va de la temperatura mínima a la màxima.\n\nLa sensació tèrmica és la temperatura que nota el cos: el vent la fa baixar quan fa fred, i la humitat la fa pujar quan fa calor. Només es dibuixa quan surt de la barra.\n\nLa franja grisa és el que és habitual en aquestes dates.`,
+  rain: T`1 mm de pluja és 1 litre d’aigua per metre quadrat.\n\nLa intensitat és el ritme amb què queia en el moment més fort. Fins a 2 mm/h la pluja és feble, i a partir de 15, forta.`,
+  hum: T`La humitat diu com de ple de vapor està l’aire: al 100 % ja no n’hi cap més.\n\nEl punt de rosada és la temperatura a què aquest vapor es tornaria aigua. Serveix per saber si fa xafogor: per sota de 10° l’aire és sec, i per sobre de 16° ja es nota carregat.`,
+  wind: T`El vent mitjà és la velocitat de tota l’estona, també quan no en feia. La ratxa és el cop de vent més fort, que dura pocs segons.\n\nCada un té la seva escala: un punt i una barra a la mateixa alçada no volen dir la mateixa velocitat.`,
+  dir: T`És la direcció d’on ve el vent, no cap on va. Cada columna reparteix el vent d’aquella estona entre les vuit direccions.`,
+  press: T`És el pes de l’aire que tenim a sobre, ajustat al nivell del mar. Alta i estable sol voler dir bon temps. Si baixa de pressa, sol venir vent o pluja.`,
+  solar: T`La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.`,
+  kwh: T`És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar.`,
 };
 /** Botó amb l'explicació d'una mesura: s'obre passant-hi el ratolí, tocant-lo o amb el teclat. */
 function infoButton(key, name) {
@@ -347,7 +348,7 @@ async function history() {
     try { points = await loadPoints(from); } catch (e) {
       console.warn(e);
       if (run !== historyRun) return;
-      $('histSummary').textContent = 'Ara mateix no es poden carregar les lectures d’aquest dia. Torna-ho a provar d’aquí a una estona.';
+      $('histSummary').textContent = T`Ara mateix no es poden carregar les lectures d’aquest dia. Torna-ho a provar d’aquí a una estona.`;
     }
     if (run !== historyRun) return; // mentrestant s'ha triat una altra cosa
     bars = P.hours(from, points);
@@ -357,29 +358,29 @@ async function history() {
     zoom = [...zoom, bars[i]]; hideTip(); history();
   } : null;
   $('normKey').hidden = !ctx.normals || unit === 'hour';
-  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, onWick: (any) => { $('wickKey').hidden = !any; $('wickNone').hidden = any || !bars.some((b) => isNum(b.fmax)); }, unit: '°', color: 'var(--today)', name: 'Temperatura mínima i màxima' }, pick);
-  columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: 'Pluja i intensitat', second: { key: 'rate', when: (d) => d.rain > 0 && d.rate > 0, min: 2, color: 'var(--today)' }, text: (d) => `${num(d.rain)} mm${d.rain > 0 && d.rate > 0 ? `\nIntensitat màxima: ${num(d.rate)} mm/h` : ''}` }, pick);
+  rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, onWick: (any) => { $('wickKey').hidden = !any; $('wickNone').hidden = any || !bars.some((b) => isNum(b.fmax)); }, unit: '°', color: 'var(--today)', name: T`Temperatura mínima i màxima` }, pick);
+  columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: T`Pluja i intensitat`, second: { key: 'rate', when: (d) => d.rain > 0 && d.rate > 0, min: 2, color: 'var(--today)' }, text: (d) => `${num(d.rain)} mm${d.rain > 0 && d.rate > 0 ? T`\nIntensitat màxima: ${num(d.rate)} mm/h` : ''}` }, pick);
   shown = { bars, pick }; moreCharts();
 
   const rest = (d) => [`${num(d.hum, 0)} %`, deg(d.dew), `${num(d.wind)} km/h`, `${num(d.gust, 0)} km/h`, d.rose ? windPoint(P.mainWind(d.rose).i * 45) : '–', `${num(d.press, 0)} hPa`, `${num(d.solar, 0)} W/m²`, num(d.uv, 0)];
   const cell = (...c) => h('tr', '', ...c.map((x) => h('td', '', x)));
-  $('histCol').textContent = unit === 'hour' ? 'Hora' : 'Dia';
+  $('histCol').textContent = unit === 'hour' ? T`Hora` : T`Dia`;
   if (unit === 'hour') {
     const r = rows[0];
-    if (points.length) $('histSummary').textContent = `Mínima de ${deg(r?.tmin)} i màxima de ${deg(r?.tmax)}. ${r?.rain > 0 ? `Van caure ${num(r.rain)} mm.` : 'Sense pluja.'}${zoom.length ? ' Cada barra és una hora.' : ''}`;
-    else if (!r) $('histSummary').textContent = 'L’estació no va enviar lectures aquest dia.';
+    if (points.length) $('histSummary').textContent = T`Mínima de ${deg(r?.tmin)} i màxima de ${deg(r?.tmax)}. ${r?.rain > 0 ? T`Van caure ${num(r.rain)} mm.` : T`Sense pluja.`}${zoom.length ? T` Cada barra és una hora.` : ''}`;
+    else if (!r) $('histSummary').textContent = T`L’estació no va enviar lectures aquest dia.`;
     $('histRows').replaceChildren(...bars.filter((b) => b.count).map((b) => cell(b.name, deg(b.tmin), deg(b.tmax), `${num(b.rain)} mm`, ...rest(b))));
     return;
   }
   const wet = rows.filter((d) => d.rain >= 1), total = rows.reduce((s, d) => s + (d.rain ?? 0), 0);
   const t = rows.map((d) => d.tavg).filter(isNum);
-  $('histSummary').textContent = rows.length ? `${plural(rows.length, 'dia', 'dies')} amb una temperatura mitjana de ${t.length ? deg(t.reduce((a, b) => a + b, 0) / t.length) : '–'}. ${wet.length ? `Ha plogut ${plural(wet.length, 'dia', 'dies')}, amb ${num(total)} mm en total` : total > 0 ? `Pluja: només ${num(total)} mm` : 'No ha plogut'}. Cada barra és ${P.UNIT[unit]}.` : period || zoom.length ? 'No hi ha lectures d’aquestes dates.' : 'L’historial apareixerà quan l’estació tingui dies complets.';
+  $('histSummary').textContent = rows.length ? T`${plural(rows.length, T`dia`, T`dies`)} amb una temperatura mitjana de ${t.length ? deg(t.reduce((a, b) => a + b, 0) / t.length) : '–'}. ${wet.length ? T`Ha plogut ${plural(wet.length, T`dia`, T`dies`)}, amb ${num(total)} mm en total` : total > 0 ? T`Pluja: només ${num(total)} mm` : T`No ha plogut`}. Cada barra és ${P.unitName(unit)}.` : period || zoom.length ? T`No hi ha lectures d’aquestes dates.` : T`L’historial apareixerà quan l’estació tingui dies complets.`;
   $('histRows').replaceChildren(...[...rows].reverse().map((d) => cell(`${dayShort(d.d)} ${d.d.slice(0, 4)}`, deg(d.tmin), deg(d.tmax), `${num(d.rain)} mm`, ...rest(d))));
 }
 
 function records() {
   const ext = per && P.dayExtremes(per);
-  $('recTitle').textContent = !per ? 'Rècords de l’estació' : per.single ? 'Extrems del dia' : 'Rècords d’aquestes dates';
+  $('recTitle').textContent = !per ? T`Rècords de l’estació` : per.single ? T`Extrems del dia` : T`Rècords d’aquestes dates`;
   if (per?.single) {
     $('records').hidden = !ext;
     $('recSince').textContent = '';
@@ -389,23 +390,23 @@ function records() {
   const r = I.records(per ? { daily: per.rows } : ctx);
   $('records').hidden = !r;
   if (!r) return;
-  $('recSince').textContent = `Entre ${plural(r.count, 'dia mesurat', 'dies mesurats')}, des ${article('del', r.since)}.`;
+  $('recSince').textContent = T`Entre ${plural(r.count, T`dia mesurat`, T`dies mesurats`)}, ${since(r.since)}.`;
   $('recs').replaceChildren(...r.items.map((x) => h('div', '', h('dt', '', x.label), h('dd', '', h('b', '', x.value), x.date))));
 }
-const KINDS = { temp: ['Temperatura', '°C', 'de temperatura'], hum: ['Humitat', '%', 'd’humitat'], press: ['Pressió', 'hPa', 'de pressió'], wind: ['Vent', 'km/h', 'de vent'], gust: ['Ratxa', 'km/h', 'de ratxa'], rain: ['Pluja', 'mm', 'de pluja'], solar: ['Sol', 'W/m²', 'de sol'], uv: ['Índex UV', '', 'd’UV'] };
+const KINDS = { temp: [T`Temperatura`, '°C', T`de temperatura`], hum: [T`Humitat`, '%', T`d’humitat`], press: [T`Pressió`, 'hPa', T`de pressió`], wind: [T`Vent`, 'km/h', T`de vent`], gust: [T`Ratxa`, 'km/h', T`de ratxa`], rain: [T`Pluja`, 'mm', T`de pluja`], solar: [T`Sol`, 'W/m²', T`de sol`], uv: [T`Índex UV`, '', T`d’UV`] };
 /** Per a cada lectura corregida: veure aquell dia aquí, o l'original a Weather Underground. */
 function fixLinks(d) {
   const date = dayFull(d), box = h('span', 'fixlinks');
   // Avui ja és el que es veu en directe, i el dia triat ja és a la pàgina.
   if (d !== ctx.date && !(per?.single && per.from === d)) {
-    const b = h('button', '', 'Veure el dia');
-    b.type = 'button'; b.setAttribute('aria-label', `Veure el dia ${date} a tota la pàgina`);
+    const b = h('button', '', T`Veure el dia`);
+    b.type = 'button'; b.setAttribute('aria-label', T`Veure el dia ${date} a tota la pàgina`);
     b.onclick = async () => { await setPeriod({ from: d, to: d }); scrollTo({ top: 0 }); $('pickName').focus({ preventScroll: true }); };
     box.append(b);
   }
   const a = h('a', '', 'Weather Underground');
   a.href = `https://www.wunderground.com/dashboard/pws/${encodeURIComponent(ctx.st.id)}/graph/${d}/${d}/daily`;
-  a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', `Original del ${date} a Weather Underground, en una pestanya nova`);
+  a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', T`Original del ${date} a Weather Underground, en una pestanya nova`);
   box.append(a);
   return box;
 }
@@ -416,18 +417,18 @@ function corrections() {
   const by = {};
   for (const e of list) by[e.k] = (by[e.k] ?? 0) + 1;
   const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${num(n, 0)} ${KINDS[k][2]}`);
-  $('fixSummary').textContent = `${list.length ? `${per ? 'En aquestes dates, l’estació va enviar' : 'L’estació ha enviat'} ${plural(list.length, 'valor impossible', 'valors impossibles')}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : 'De moment no s’ha trobat cap valor impossible.'}${pending ? ` Encara ${pending === 1 ? 'falta 1 dia' : `falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
+  $('fixSummary').textContent = `${list.length ? T`${per ? T`En aquestes dates, l’estació va enviar` : T`L’estació ha enviat`} ${plural(list.length, T`valor impossible`, T`valors impossibles`)}: ${parts.join(', ')}. S’han substituït per un valor entre la lectura d’abans i la de després, i no compten per als rècords.` : T`De moment no s’ha trobat cap valor impossible.`}${pending ? T` Encara ${pending === 1 ? T`falta 1 dia` : T`falten ${num(pending, 0)} dies`} de l’historial per descarregar i revisar.` : ''}`;
   $('corregides').querySelector('details').hidden = !list.length;
   $('fixRows').replaceChildren(...list.slice(0, 300).flatMap((e) => {
     const [name, unit] = KINDS[e.k];
-    const val = (v) => (isNum(v) ? `${num(v)} ${unit}`.trim() : 'Descartat');
+    const val = (v) => (isNum(v) ? `${num(v)} ${unit}`.trim() : T`Descartat`);
     const links = h('td', '', fixLinks(e.d));
     links.colSpan = 4;
     return [h('tr', 'fix', h('td', '', `${e.d.slice(2).split('-').reverse().join('/')} ${clock(e.m)}${e.to > e.m ? `–${clock(e.to)}` : ''}`), h('td', '', name), h('td', '', val(e.raw)), h('td', '', val(e.fix))), h('tr', '', links)];
   }));
   const recent = list.filter((e) => e.d >= addDays(ctx.date, -1)).length;
   $('fixToday').hidden = !recent || !!per;
-  $('fixToday').textContent = `Entre ahir i avui s’${recent === 1 ? 'ha corregit 1 lectura errònia' : `han corregit ${recent} lectures errònies`}.`;
+  $('fixToday').textContent = T`Entre ahir i avui s’${recent === 1 ? T`ha corregit 1 lectura errònia` : T`han corregit ${recent} lectures errònies`}.`;
 }
 function curios() {
   const list = per ? P.periodCuriosities(per) : I.curiosities(ctx);
@@ -438,11 +439,11 @@ function curios() {
 /** Secció «Com està muntat»: el text és a index.html i aquí només hi van les xifres. */
 function howItWorks() {
   const days = ctx.daily.length, fixes = (data.corrections ?? []).length;
-  if (days) $('howDays').textContent = `${plural(days, 'dia complet', 'dies complets')} des ${article('del', dayFull(ctx.daily[0].d))}.`;
-  $('howFix').textContent = fixes ? `De moment n’ha corregit ${num(fixes, 0)}.` : '';
+  if (days) $('howDays').textContent = `${plural(days, T`dia complet`, T`dies complets`)} ${since(dayFull(ctx.daily[0].d))}.`;
+  $('howFix').textContent = fixes ? T`De moment n’ha corregit ${num(fixes, 0)}.` : '';
 }
 
-const IN_SERIES = [{ ...SERIES[0], names: ['A dins', 'A fora'] }, { ...SERIES[1], names: ['A dins', 'A fora'] }];
+const IN_SERIES = [{ ...SERIES[0], names: [T`A dins`, T`A fora`] }, { ...SERIES[1], names: [T`A dins`, T`A fora`] }];
 const TOKEN = 'interior-token';
 const inSample = new URLSearchParams(location.search).get('interior') === 'exemple';
 let indoor = null, inCtx = null, inSeries = IN_SERIES[0];
@@ -472,8 +473,8 @@ function renderIndoor() {
   $('inTip').replaceChildren(...(t ? [ico(t.icon), h('h3', '', t.title), h('p', '', t.text)] : []));
   const card = (label, value, unit, verdict, key) => h('div', 'met', h('div', 'lab', h('span', '', label)), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(inCtx.today, key));
   $('inMetrics').replaceChildren(
-    card('Temperatura', num(cur.temp), '°C', `${In.tempVerdict(cur.temp)}${isNum(diff) && Math.abs(diff) >= 0.5 ? `. ${num(Math.abs(diff))}° ${diff > 0 ? 'més' : 'menys'} que a fora` : ''}`, 'temp'),
-    card('Humitat', num(cur.hum, 0), '%', In.humVerdict(cur.hum), 'hum'),
+    card(T`Temperatura`, num(cur.temp), '°C', `${In.tempVerdict(cur.temp)}${isNum(diff) && Math.abs(diff) >= 0.5 ? `. ${num(Math.abs(diff))}° ${diff > 0 ? T`més que a fora` : T`menys que a fora`}` : ''}`, 'temp'),
+    card(T`Humitat`, num(cur.hum, 0), '%', In.humVerdict(cur.hum), 'hum'),
   );
   inChart();
 }
@@ -481,7 +482,7 @@ function renderIndoor() {
 /** De dins només es guarda el resum de cada dia: és el que es pot veure en dates passades. */
 function periodIndoor() {
   const { rows, days } = In.indoorDays(inCtx.daily, per.from, per.to);
-  inShow(days ? 'open' : 'empty', days ? '' : 'No hi ha lectures de dins d’aquestes dates.');
+  inShow(days ? 'open' : 'empty', days ? '' : T`No hi ha lectures de dins d’aquestes dates.`);
   $('inGraph').hidden = true;
   $('inTip').replaceChildren();
   if (!days) return;
@@ -489,8 +490,8 @@ function periodIndoor() {
   const card = metric(pts, (1440 / Math.max(1, per.n - 1)) * 1.5);
   const r = In.indoorSummary(rows);
   $('inMetrics').replaceChildren(
-    card('Temperatura mitjana', num(r.tavg), '°C', `Entre ${deg(r.tmin)} i ${deg(r.tmax)}`, 'temp'),
-    card('Humitat mitjana', num(r.havg, 0), '%', `Entre ${num(r.hmin, 0)} i ${num(r.hmax, 0)} %`, 'hum'),
+    card(T`Temperatura mitjana`, num(r.tavg), '°C', T`Entre ${deg(r.tmin)} i ${deg(r.tmax)}`, 'temp'),
+    card(T`Humitat mitjana`, num(r.havg, 0), '%', T`Entre ${num(r.hmin, 0)} i ${num(r.hmax, 0)} %`, 'hum'),
   );
 }
 
@@ -501,13 +502,13 @@ async function loadIndoor() {
   try {
     const saved = token.get();
     const res = await fetch(`${data.indoorUrl}/v1/readings?sensor=interior&since=${since}`, { headers: saved ? { Authorization: `Bearer ${saved}` } : {}, signal: AbortSignal.timeout(20000) });
-    if (res.status === 401) { token.set(null); indoor = null; inShow('locked', 'Aquesta part és privada.'); return; }
+    if (res.status === 401) { token.set(null); indoor = null; inShow('locked', T`Aquesta part és privada.`); return; }
     if (!res.ok) throw new Error(`Interior: HTTP ${res.status}`);
     indoor = In.mergeIndoor(indoor, await res.json(), data.station.tz);
     renderIndoor();
   } catch (e) {
     console.warn(e);
-    if (!indoor) inShow('error', 'Ara mateix no es poden carregar les dades de dins. Es tornarà a provar d’aquí a uns minuts.');
+    if (!indoor) inShow('error', T`Ara mateix no es poden carregar les dades de dins. Es tornarà a provar d’aquí a uns minuts.`);
   }
 }
 $('inForm').addEventListener('submit', async (e) => {
@@ -517,8 +518,8 @@ $('inForm').addEventListener('submit', async (e) => {
   try {
     const res = await fetch(`${data.indoorUrl}/v1/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('inPass').value }), signal: AbortSignal.timeout(20000) });
     if (res.ok) { token.set((await res.json()).token); $('inPass').value = ''; await loadIndoor(); }
-    else $('inNote').textContent = res.status === 401 ? 'La contrasenya no és correcta.' : res.status === 429 ? 'Massa intents. Torna-ho a provar d’aquí a una hora.' : 'Ara mateix no es pot entrar. Torna-ho a provar més tard.';
-  } catch { $('inNote').textContent = 'No hi ha connexió. Torna-ho a provar.'; }
+    else $('inNote').textContent = res.status === 401 ? T`La contrasenya no és correcta.` : res.status === 429 ? T`Massa intents. Torna-ho a provar d’aquí a una hora.` : T`Ara mateix no es pot entrar. Torna-ho a provar més tard.`;
+  } catch { $('inNote').textContent = T`No hi ha connexió. Torna-ho a provar.`; }
   button.disabled = false;
 });
 
@@ -562,7 +563,7 @@ async function load() {
   } catch (e) {
     console.error(e);
     // Amb dades ja carregades, la pàgina les manté i ho torna a provar més tard.
-    if (!data) { $('updated').textContent = 'Sense connexió'; $('headline').textContent = 'No s’han pogut carregar les dades. Torna-ho a provar d’aquí a uns minuts.'; }
+    if (!data) { $('updated').textContent = T`Sense connexió`; $('headline').textContent = T`No s’han pogut carregar les dades. Torna-ho a provar d’aquí a uns minuts.`; }
   }
   if (!data) return;
   await render();
@@ -601,10 +602,19 @@ $('pick').addEventListener('click', (e) => { if (e.target === $('pick')) $('pick
 $('pickForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const from = $('pickFrom').value, p = { from, to: $('pickTo').value || from };
-  if (!P.clamp(p, firstDay(), ctx.date)) { $('pickError').textContent = `Hi ha dades des ${article('del', dayFull(firstDay()))} fins avui.`; return; }
+  if (!P.clamp(p, firstDay(), ctx.date)) { $('pickError').textContent = T`Hi ha dades ${since(dayFull(firstDay()))} fins avui.`; return; }
   $('pick').close();
   setPeriod(p);
 });
+$('langNow').textContent = lang.toUpperCase();
+$('lang').value = lang;
+$('lang').onchange = () => {
+  const u = new URL(location.href), next = $('lang').value;
+  u.searchParams.delete('idioma');
+  try { localStorage.setItem('idioma', next); } catch { u.searchParams.set('idioma', next); }
+  window.history.replaceState(null, '', u);
+  location.reload();
+};
 // Si el menú falla, les dades s'han de veure igualment.
 let syncMenu = () => {};
 try { syncMenu = setupMenu(); } catch (e) { console.error(e); }

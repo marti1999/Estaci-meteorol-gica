@@ -1,3 +1,5 @@
+import { T } from './i18n.js';
+
 const P = {
   alert: 'M12 4 2.8 19.5h18.4ZM12 10v4.5M12 17.2v.1',
   rain: 'M7 15.5a4 4 0 0 1-.3-8A5.5 5.5 0 0 1 17 8.6a3.5 3.5 0 0 1 .3 6.9ZM8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5',
@@ -31,7 +33,7 @@ const P = {
 /** Icones fixes: no contenen mai dades externes. */
 export const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[name] ?? P.cloud}"/></svg>`;
 export function weatherIcon(code) {
-  if (code <= 1) return ['sun', 'Serè']; if (code === 2) return ['part', 'Alguns núvols']; if (code === 3) return ['cloud', 'Ennuvolat'];
-  if (code <= 48) return ['fog', 'Boira']; if (code <= 67) return ['rain', 'Pluja']; if (code <= 77) return ['snow', 'Neu'];
-  if (code <= 82) return ['rain', 'Ruixats']; if (code <= 86) return ['snow', 'Neu']; return ['storm', 'Tempesta'];
+  if (code <= 1) return ['sun', T`Serè`]; if (code === 2) return ['part', T`Alguns núvols`]; if (code === 3) return ['cloud', T`Ennuvolat`];
+  if (code <= 48) return ['fog', T`Boira`]; if (code <= 67) return ['rain', T`Pluja`]; if (code <= 77) return ['snow', T`Neu`];
+  if (code <= 82) return ['rain', T`Ruixats`]; if (code <= 86) return ['snow', T`Neu`]; return ['storm', T`Tempesta`];
 }

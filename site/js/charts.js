@@ -1,5 +1,6 @@
 import { isNum, windPoint, smooth } from './meteo.js';
 import { num, clock } from './format.js';
+import { T } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function el(name, attrs = {}, text) {
@@ -94,12 +95,12 @@ function lineChart(svg, { A, B, dotsA = [], dotsB = [], s, names, max, ticks: xt
   clear(svg);
   const W = svg.clientWidth, H = svg.clientHeight;
   const all = [...A, ...B, ...dotsA, ...dotsB].map((p) => p[1]).filter(isNum);
-  if (!all.length || !W) { svg.setAttribute('aria-label', 'Gràfic sense dades'); svg.append(el('text', { x: 0, y: 30 }, 'No hi ha dades per a aquest gràfic.')); return; }
+  if (!all.length || !W) { svg.setAttribute('aria-label', T`Gràfic sense dades`); svg.append(el('text', { x: 0, y: 30 }, T`No hi ha dades per a aquest gràfic.`)); return; }
   const lo = s.zero ? 0 : Math.min(...all), hi = Math.max(...all, s.zero ? s.min ?? 1 : lo + 1);
   const ticks = niceTicks(lo, hi);
-  const L = 44, T = 24, b = 26;
+  const L = 44, above = 24, b = 26;
   const x = (m) => L + (m / max) * (W - L - 12);
-  const y = (v) => T + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - T - b);
+  const y = (v) => above + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - above - b);
   axis(svg, ticks, y, W, L, 1);
   for (const [at, text] of xt) svg.append(el('text', { x: x(at), y: H - 6, 'text-anchor': at === max ? 'end' : 'middle' }, text));
   const dots = (raw, line, color, r, opacity) => {
@@ -118,12 +119,12 @@ function lineChart(svg, { A, B, dotsA = [], dotsB = [], s, names, max, ticks: xt
     const label = el('text', { x: x(last[0]) + (flip ? -10 : 10), y: y(last[1]) - 10, 'text-anchor': flip ? 'end' : 'start', style: 'fill:var(--ink);font-weight:600;font-size:15px;paint-order:stroke;stroke:var(--bg);stroke-width:4px' }, `${num(last[1])} ${s.unit}`);
     svg.append(label);
   }
-  svg.setAttribute('aria-label', `${s.name}: ${about}.${last ? ` Últim valor: ${num(last[1])} ${s.unit}.` : ''} Fes servir les fletxes per recórrer-lo.`);
-  const hair = el('line', { y1: T, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
+  svg.setAttribute('aria-label', T`${s.name}: ${about}.${last ? T` Últim valor: ${num(last[1])} ${s.unit}.` : ''} Fes servir les fletxes per recórrer-lo.`);
+  const hair = el('line', { y1: above, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
   svg.append(hair);
   const near = (a, m) => a.reduce((p, q) => (isNum(q[1]) && Math.abs(q[0] - m) <= tol && (!p || Math.abs(q[0] - m) < Math.abs(p[0] - m)) ? q : p), null);
   // La lectura més alta del voltant, perquè els punts també es puguin llegir.
-  const peak = (raw, m) => { const v = raw.filter((p) => isNum(p[1]) && Math.abs(p[0] - m) <= 7.5).map((p) => p[1]); return v.length ? `, màxim ${num(Math.max(...v))}` : ''; };
+  const peak = (raw, m) => { const v = raw.filter((p) => isNum(p[1]) && Math.abs(p[0] - m) <= 7.5).map((p) => p[1]); return v.length ? T`, màxim ${num(Math.max(...v))}` : ''; };
   interact(svg, slots.length, (i) => x(slots[i]), (i) => {
     const a = near(A, slots[i]), c = near(B, slots[i]);
     return `${title(slots[i])}\n${names[0]}: ${a ? `${num(a[1])} ${s.unit}${peak(dotsA, slots[i])}` : '–'}\n${names[1]}: ${c ? `${num(c[1])} ${s.unit}${peak(dotsB, slots[i])}` : '–'}`;
@@ -134,12 +135,12 @@ function lineChart(svg, { A, B, dotsA = [], dotsB = [], s, names, max, ticks: xt
 }
 
 /** Un dia sencer, hora per hora, comparat amb un altre. */
-export function dayChart(svg, today, yesterday, s, names = s.names ?? ['Avui', 'Ahir']) {
+export function dayChart(svg, today, yesterday, s, names = s.names ?? [T`Avui`, T`Ahir`]) {
   const raw = (a) => a.map((p) => [p.m, p[s.key]]);
   const pull = (a) => (s.smooth ? smooth(raw(a), s.smooth) : raw(a));
   lineChart(svg, {
-    A: pull(today), B: pull(yesterday), ...(s.smooth && { dotsA: raw(today), dotsB: raw(yesterday) }), s, names, max: 1440, ticks: [0, 6, 12, 18, 24].map((h) => [h * 60, `${h} h`]), slots: Array.from({ length: 97 }, (_, i) => i * 15),
-    tol: 10, gap: 45, title: clock, about: `${names[0].toLowerCase()} i ${names[1].toLowerCase()}`,
+    A: pull(today), B: pull(yesterday), ...(s.smooth && { dotsA: raw(today), dotsB: raw(yesterday) }), s, names, max: 1440, ticks: [0, 6, 12, 18, 24].map((h) => [h * 60, T`${h} h`]), slots: Array.from({ length: 97 }, (_, i) => i * 15),
+    tol: 10, gap: 45, title: clock, about: T`${names[0].toLowerCase()} i ${names[1].toLowerCase()}`,
   });
 }
 
@@ -147,12 +148,11 @@ export function dayChart(svg, today, yesterday, s, names = s.names ?? ['Avui', '
 export function spanChart(svg, A, B, n, s, names, tick, title) {
   const k = Math.min(svg.clientWidth < 500 ? 3 : 6, n);
   const at = [...new Set(Array.from({ length: k }, (_, i) => Math.round((i * (n - 1)) / (k - 1))))];
-  lineChart(svg, { A, B, s, names, max: n - 1, ticks: at.map((i) => [i, tick(i)]), slots: Array.from({ length: n }, (_, i) => i), tol: 0, gap: 1, title, about: `${names[0].toLowerCase()} i ${names[1].toLowerCase()}` });
+  lineChart(svg, { A, B, s, names, max: n - 1, ticks: at.map((i) => [i, tick(i)]), slots: Array.from({ length: n }, (_, i) => i), tol: 0, gap: 1, title, about: T`${names[0].toLowerCase()} i ${names[1].toLowerCase()}` });
 }
 
-const INTO = { month: 'dies', week: 'dies', day: 'hores' };
-const hint = (b, pick) => (pick && b.count ? `\nClica per veure-ho per ${INTO[b.unit]}` : '');
-const empty = (svg) => { svg.setAttribute('aria-label', 'Gràfic sense dades'); svg.append(el('text', { x: 0, y: 30 }, 'No hi ha lectures d’aquestes dates.')); };
+const hint = (b, pick) => (pick && b.count ? T`\nClica per veure-ho per ${b.unit === 'day' ? T`hores` : T`dies`}` : '');
+const empty = (svg) => { svg.setAttribute('aria-label', T`Gràfic sense dades`); svg.append(el('text', { x: 0, y: 30 }, T`No hi ha lectures d’aquestes dates.`)); };
 function xLabels(svg, bars, x, H, W) {
   if (bars[0].unit === 'hour') {
     for (const i of [0, 6, 12, 18, 23]) svg.append(el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, bars[i].tick));
@@ -167,11 +167,11 @@ function xLabels(svg, bars, x, H, W) {
 
 /** Escala, eixos i amplada de barra comuns a tots els gràfics de l'historial. */
 const RIGHT = 36; // lloc per al segon eix; el tenen tots, perquè les dates quedin alineades
-function frame(svg, bars, ticks, T, max) {
+function frame(svg, bars, ticks, above, max) {
   const W = svg.clientWidth, H = svg.clientHeight, L = 44, b = 26;
   const slot = (W - L - RIGHT) / bars.length;
   const x = (i) => L + slot * (i + 0.5);
-  const y = (v) => T + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - T - b);
+  const y = (v) => above + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - above - b);
   axis(svg, ticks, y, W - RIGHT + 6, L, ticks[1] - ticks[0] < 0.5 ? 2 : 1);
   xLabels(svg, bars, x, H, W);
   return { W, H, L, slot, x, y, w: Math.max(1.5, Math.min(max, slot > 14 ? slot * (max > 30 ? 0.7 : 0.6) : slot - 2)) };
@@ -181,14 +181,14 @@ function second(svg, bars, f, ticks, o) {
   const show = (d) => isNum(d[o.key]) && (!o.when || o.when(d));
   const v = bars.filter(show).map((d) => d[o.key]);
   if (!v.length) return;
-  const T = alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
-  const y = (q) => f.y(ticks[0] + ((q - T[0]) / (T.at(-1) - T[0])) * (ticks.at(-1) - ticks[0]));
-  for (const t of T) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, T[1] - T[0] < 0.5 ? 2 : 1)));
+  const marks = alignedTicks(o.min === undefined ? Math.min(...v) : 0, Math.max(...v, o.min ?? -Infinity), ticks.length);
+  const y = (q) => f.y(ticks[0] + ((q - marks[0]) / (marks.at(-1) - marks[0])) * (ticks.at(-1) - ticks[0]));
+  for (const t of marks) svg.append(el('text', { x: f.W - RIGHT + 12, y: y(t) + 4, style: `fill:${o.color}` }, num(t, marks[1] - marks[0] < 0.5 ? 2 : 1)));
   if (o.line) svg.append(el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: 'var(--bg)', 'stroke-width': 5, 'stroke-linejoin': 'round' }), el('path', { d: path(bars.map((d, i) => [i, show(d) ? d[o.key] : null]), f.x, y, 1), fill: 'none', stroke: o.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   if (!o.line || bars.length <= 31) bars.forEach((d, i) => { if (show(d)) svg.append(el('circle', { cx: f.x(i), cy: y(d[o.key]), r: f.slot < 8 ? 3 : 4.5, fill: o.color, stroke: 'var(--bg)', 'stroke-width': 1.5 })); });
 }
 const dim = (nodes) => (k) => nodes.forEach((r, i) => r?.setAttribute('opacity', k === null || k === i ? 1 : 0.45));
-const about = (svg, name) => svg.setAttribute('aria-label', `${name}. Fes servir les fletxes per recórrer-lo.`);
+const about = (svg, name) => svg.setAttribute('aria-label', T`${name}. Fes servir les fletxes per recórrer-lo.`);
 
 /** De la mínima a la màxima de cada barra. `lo`, `hi` i `avg` són els camps; `band` hi posa el clima de referència. */
 export function rangeHistory(svg, bars, o, pick) {
@@ -220,8 +220,8 @@ export function rangeHistory(svg, bars, o, pick) {
   const v = (q) => `${num(q, o.dig ?? 1)}${o.unit}`;
   interact(svg, bars.length, x, (i) => {
     const d = bars[i];
-    if (!has(d)) return `${d.name}\nSense lectures`;
-    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${o.wick && isNum(d[o.wick.hi]) ? `\nSensació: ${isNum(over(d)) || isNum(under(d)) ? `${v(d[o.wick.lo])} a ${v(d[o.wick.hi])}` : 'igual que la temperatura'}` : ''}${o.more?.(d) ?? ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
+    if (!has(d)) return T`${d.name}\nSense lectures`;
+    return T`${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? T`\nMitjana: ${v(d[o.avg])}` : ''}${o.wick && isNum(d[o.wick.hi]) ? T`\nSensació: ${isNum(over(d)) || isNum(under(d)) ? T`de ${v(d[o.wick.lo])} a ${v(d[o.wick.hi])}` : T`igual que la temperatura`}` : ''}${o.more?.(d) ?? ''}${o.band && isNum(d.nmax) ? T`\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? T`\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
   }, dim(nodes), pick);
 }
 
@@ -250,28 +250,28 @@ export function columnHistory(svg, bars, o, pick) {
   about(svg, o.name);
   interact(svg, bars.length, x, (i) => {
     const d = bars[i];
-    return isNum(d[o.key]) ? `${d.name}\n${o.text(d)}${hint(d, pick)}` : `${d.name}\nSense lectures`;
+    return isNum(d[o.key]) ? `${d.name}\n${o.text(d)}${hint(d, pick)}` : T`${d.name}\nSense lectures`;
   }, dim(nodes), pick);
 }
 
 /** Una columna per barra i una fila per direcció: com més intens, més vent ha vingut d'allà. */
 export function roseHistory(svg, bars, o, pick) {
   clear(svg);
-  const W = svg.clientWidth, H = svg.clientHeight, L = 44, T = 6, b = 26;
+  const W = svg.clientWidth, H = svg.clientHeight, L = 44, above = 6, b = 26;
   if (!bars.some((d) => d.rose) || !W) { empty(svg); return; }
-  const slot = (W - L - RIGHT) / bars.length, row = (H - T - b) / 8;
+  const slot = (W - L - RIGHT) / bars.length, row = (H - above - b) / 8;
   const x = (i) => L + slot * (i + 0.5);
-  for (let r = 0; r < 8; r++) svg.append(el('text', { x: L - 8, y: T + row * (r + 0.5) + 4, 'text-anchor': 'end' }, windPoint(r * 45)), el('line', { x1: L, x2: W - RIGHT + 6, y1: T + row * (r + 1), y2: T + row * (r + 1), class: 'grid' }));
+  for (let r = 0; r < 8; r++) svg.append(el('text', { x: L - 8, y: above + row * (r + 0.5) + 4, 'text-anchor': 'end' }, windPoint(r * 45)), el('line', { x1: L, x2: W - RIGHT + 6, y1: above + row * (r + 1), y2: above + row * (r + 1), class: 'grid' }));
   const w = Math.max(1.5, slot > 6 ? slot - 2 : slot - 0.5);
   const nodes = bars.map((d, i) => {
     if (!d.rose) return null;
     const g = el('g'), top = Math.max(...d.rose);
-    d.rose.forEach((v, r) => { if (v > 0) g.append(el('rect', { x: x(i) - w / 2, y: T + row * r + 1, width: w, height: row - 2, rx: Math.min(3, w / 2), fill: o.color, 'fill-opacity': Math.max(0.06, (v / top) ** 1.5).toFixed(2) })); });
+    d.rose.forEach((v, r) => { if (v > 0) g.append(el('rect', { x: x(i) - w / 2, y: above + row * r + 1, width: w, height: row - 2, rx: Math.min(3, w / 2), fill: o.color, 'fill-opacity': Math.max(0.06, (v / top) ** 1.5).toFixed(2) })); });
     svg.append(g); return g;
   });
   xLabels(svg, bars, x, H, W);
   about(svg, o.name);
-  interact(svg, bars.length, x, (i) => (bars[i].rose ? `${bars[i].name}\n${o.text(bars[i])}${hint(bars[i], pick)}` : `${bars[i].name}\n${bars[i].count ? 'Sense vent' : 'Sense lectures'}`), dim(nodes), pick);
+  interact(svg, bars.length, x, (i) => (bars[i].rose ? `${bars[i].name}\n${o.text(bars[i])}${hint(bars[i], pick)}` : `${bars[i].name}\n${bars[i].count ? T`Sense vent` : T`Sense lectures`}`), dim(nodes), pick);
 }
 
 export function spark(points, key, zero, gap = 45) {

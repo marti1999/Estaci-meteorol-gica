@@ -1,6 +1,7 @@
 // Dates triades: intervals de calendari, agrupacions i conclusions d'un dia o d'un període passat. Funcions pures, sense DOM.
 import { isNum, addDays, daysBetween, summarize, sunPosition, sunTimes, clearSky, moonPhase, moonName } from './meteo.js';
-import { article, num, deg, clock, dayMonth, dayShort, dayFull, dayLong, monthTick, monthYear, plural, capital, duration } from './format.js';
+import { onDay, num, deg, clock, dayMonth, dayShort, dayFull, dayLong, monthTick, monthYear, plural, capital, duration } from './format.js';
+import { T } from './i18n.js';
 import { feeling } from './insights.js';
 import { toDays, windRose } from './readings.js';
 
@@ -45,18 +46,18 @@ export function presets(first, today) {
   const y = addDays(today, -1), w = monday(today), m = monthStart(today), pm = addDays(m, -1);
   const lastYear = `${+today.slice(0, 4) - 1}${today.slice(4)}`;
   return [
-    ['Ahir', { from: y, to: y }],
-    ['Aquesta setmana', { from: w, to: today }],
-    ['Setmana passada', { from: addDays(w, -7), to: addDays(w, -1) }],
-    ['Aquest mes', { from: m, to: today }],
-    ['Mes passat', { from: monthStart(pm), to: pm }],
-    ['Avui fa un any', { from: lastYear, to: lastYear }],
+    [T`Ahir`, { from: y, to: y }],
+    [T`Aquesta setmana`, { from: w, to: today }],
+    [T`Setmana passada`, { from: addDays(w, -7), to: addDays(w, -1) }],
+    [T`Aquest mes`, { from: m, to: today }],
+    [T`Mes passat`, { from: monthStart(pm), to: pm }],
+    [T`Avui fa un any`, { from: lastYear, to: lastYear }],
   ].filter(([, p]) => p.from !== today).map(([name, p]) => [name, clamp(p, first, today)]).filter(([, p]) => p);
 }
 
 // ---------- Agrupacions ----------
 export const CHILD = { month: 'day', week: 'day', day: 'hour' };
-export const UNIT = { month: 'un mes', week: 'una setmana, de dilluns a diumenge', day: 'un dia', hour: 'una hora' };
+export const unitName = (unit) => ({ month: T`un mes`, week: T`una setmana, de dilluns a diumenge`, day: T`un dia`, hour: T`una hora` })[unit];
 /** Interval de les barres segons quants dies són i quantes barres hi caben. */
 export const unitFor = (days, maxBars) => (days <= 1 ? 'hour' : days <= Math.min(maxBars, 100) ? 'day' : days <= 400 ? 'week' : 'month');
 
@@ -105,7 +106,7 @@ export function hours(d, points) {
     const s = summarize(g);
     const rain = isNum(s.rain) ? Math.max(0, Math.round((s.rain - before) * 100) / 100) : null;
     if (isNum(s.rain)) before = Math.max(before, s.rain);
-    return { unit: 'hour', from: d, to: d, count: g.length, h, name: `De ${h} a ${h + 1} h`, tick: `${h} h`, tmax: s.tmax, tmin: s.tmin, rain, hum: s.havg, hmin: s.hmin, hmax: s.hmax, dew: s.davg, dmin: s.dmin, dmax: s.dmax, press: s.pavg, pmin: s.pmin, pmax: s.pmax,
+    return { unit: 'hour', from: d, to: d, count: g.length, h, name: T`De ${h} a ${h + 1} h`, tick: T`${h} h`, tmax: s.tmax, tmin: s.tmin, rain, hum: s.havg, hmin: s.hmin, hmax: s.hmax, dew: s.davg, dmin: s.dmin, dmax: s.dmax, press: s.pavg, pmin: s.pmin, pmax: s.pmax,
       wind: s.wind, gust: s.gust, solar: s.solarMax, uv: s.uv, kwh: hourly(points, h), feel: s.favg, fmin: s.fmin, fmax: s.fmax, rate: s.rate, rose: windRose([...prev, ...g]), nmax: null, nmin: null };
   });
 }
@@ -148,16 +149,16 @@ export function buildPeriod(c, p, points = [], prevPoints = []) {
   return { c, ...p, n: length(p), single, rows, prev, before, all, points, prevPoints, s, sum, norm, anomaly, wet: rows.filter((r) => r.rain >= WET) };
 }
 
-const off = (a) => (Math.abs(a) < 0.5 ? 'dins la normalitat' : `${deg(Math.abs(a))} ${a > 0 ? 'per sobre' : 'per sota'} del normal`);
+const off = (a) => (Math.abs(a) < 0.5 ? T`dins la normalitat` : `${deg(Math.abs(a))} ${a > 0 ? T`per sobre del normal` : T`per sota del normal`}`);
 export function periodHeadline(q) {
-  if (!isNum(q.sum.tavg)) return q.single ? 'Aquest dia l’estació no va enviar dades.' : 'En aquestes dates l’estació no va enviar dades.';
-  const base = q.single ? `Dia ${feeling(q.sum.tavg)}` : 'Temperatura mitjana';
+  if (!isNum(q.sum.tavg)) return q.single ? T`Aquest dia l’estació no va enviar dades.` : T`En aquestes dates l’estació no va enviar dades.`;
+  const base = q.single ? capital(T`Dia ${feeling(q.sum.tavg)}`) : T`Temperatura mitjana`;
   return `${base}${isNum(q.anomaly) ? `, ${off(q.anomaly)}` : ''}.`;
 }
 export function periodRange(q) {
   if (!isNum(q.sum.tavg)) return '';
   const r = q.sum.rain;
-  return `${q.single ? 'És la mitjana del dia. ' : ''}Mínima ${deg(q.sum.tmin)}, màxima ${deg(q.sum.tmax)}.${isNum(r) ? (r > 0 ? ` Pluja: ${num(r)} mm.` : ' Sense pluja.') : ''}`;
+  return T`${q.single ? T`És la mitjana del dia. ` : ''}Mínima ${deg(q.sum.tmin)}, màxima ${deg(q.sum.tmax)}.${isNum(r) ? (r > 0 ? T` Pluja: ${num(r)} mm.` : T` Sense pluja.`) : ''}`;
 }
 
 /** Context per pintar el paisatge: migdia passat, amb el sol i la pluja que hi va haver. */
@@ -173,16 +174,15 @@ export function sceneContext(q) {
   return { now, times, stale: false, sun: sunPosition(part(0.6), st.lat, st.lon), skyRatio: n && clear ? q.sum.kwh / n / clear : null, cur: { rate: q.rows.length && q.wet.length > q.rows.length / 2 ? 1 : 0 } };
 }
 
-const ORD = ['', '', '2n ', '3r ', '4t ', '5è '];
 /** Posició d'un dia entre tots els mesurats. Només es diu si és de les cinc primeres. */
 function rank(q, k, dir, name) {
   const v = q.rows[0]?.[k], days = q.all.filter((r) => isNum(r[k]));
   if (!isNum(v) || days.length < 60) return null;
   const pos = days.filter((r) => dir * (r[k] - v) > 0).length + 1;
-  return pos <= 5 ? `El ${ORD[pos]}dia ${name} de l’estació` : null;
+  return pos <= 5 ? T`El ${['', '', T`2n `, T`3r `, T`4t `, T`5è `][pos]}${name} de l’estació` : null;
 }
-const on = (d) => article('el', dayMonth(d));
-const at = (m) => (isNum(m) ? ` a les ${clock(m)}` : '');
+const on = (d) => onDay(dayMonth(d));
+const at = (m) => (isNum(m) ? T` a les ${clock(m)}` : '');
 
 /** Conclusions d'un període ja passat, ordenades per importància. */
 export function periodInsights(q) {
@@ -193,50 +193,50 @@ export function periodInsights(q) {
 
   if (isNum(q.anomaly)) {
     const a = q.anomaly, n = q.norm;
-    add(Math.abs(a) >= 2 ? 80 : 45, 'info', 'thermo', Math.abs(a) < 0.5 ? 'Temperatura dins la normalitat' : `${deg(Math.abs(a))} ${a > 0 ? 'més càlid' : 'més fred'} del normal`,
-      `${single ? `Va anar de ${deg(sum.tmin)} a ${deg(sum.tmax)}.` : `La mitjana va ser de ${deg(sum.tavg)}.`} En aquestes dates el més habitual és anar de ${deg(n.tmin, 0)} a ${deg(n.tmax, 0)}.`);
+    add(Math.abs(a) >= 2 ? 80 : 45, 'info', 'thermo', Math.abs(a) < 0.5 ? T`Temperatura dins la normalitat` : T`${deg(Math.abs(a))} ${a > 0 ? T`més càlid` : T`més fred`} del normal`,
+      T`${single ? T`Va anar de ${deg(sum.tmin)} a ${deg(sum.tmax)}.` : T`La mitjana va ser de ${deg(sum.tavg)}.`} En aquestes dates el més habitual és anar de ${deg(n.tmin, 0)} a ${deg(n.tmax, 0)}.`);
   }
   if (single) {
-    const hot = rank(q, 'tmax', 1, 'més calorós'), cold = rank(q, 'tmin', -1, 'més fred');
-    if (hot) add(90, 'warn', 'trophy', hot, `Es va arribar a ${deg(sum.tmax)}${at(s?.tmaxAt)}.`);
-    if (cold) add(90, 'warn', 'trophy', cold, `Es va baixar fins a ${deg(sum.tmin)}${at(s?.tminAt)}.`);
-    const wet = sum.rain >= WET ? rank(q, 'rain', 1, 'més plujós') : null;
+    const hot = rank(q, 'tmax', 1, T`dia més calorós`), cold = rank(q, 'tmin', -1, T`dia més fred`);
+    if (hot) add(90, 'warn', 'trophy', hot, T`Es va arribar a ${deg(sum.tmax)}${at(s?.tmaxAt)}.`);
+    if (cold) add(90, 'warn', 'trophy', cold, T`Es va baixar fins a ${deg(sum.tmin)}${at(s?.tminAt)}.`);
+    const wet = sum.rain >= WET ? rank(q, 'rain', 1, T`dia més plujós`) : null;
     if (sum.rain > 0) {
       const wetPts = q.points.filter((p, i) => p.rain > (q.points[i - 1]?.rain ?? 0));
-      add(wet ? 88 : 70, 'info', wet ? 'trophy' : 'rain', wet ?? `Van caure ${num(sum.rain)} mm`, `${wet ? `Van caure ${num(sum.rain)} mm. ` : ''}${!q.points.length ? '' : wetPts.length > 1 ? `La pluja va caure entre les ${clock(wetPts[0].m)} i les ${clock(wetPts.at(-1).m)}.` : 'Va ser un ruixat curt.'}`.trim());
+      add(wet ? 88 : 70, 'info', wet ? 'trophy' : 'rain', wet ?? T`Van caure ${num(sum.rain)} mm`, `${wet ? T`Van caure ${num(sum.rain)} mm. ` : ''}${!q.points.length ? '' : wetPts.length > 1 ? T`La pluja va caure entre les ${clock(wetPts[0].m)} i les ${clock(wetPts.at(-1).m)}.` : T`Va ser un ruixat curt.`}`.trim());
     }
-    if (isNum(sum.tmax) && sum.tmax - sum.tmin >= 14) add(55, 'info', 'thermo', `${deg(sum.tmax - sum.tmin)} de diferència en un sol dia`, s ? `De ${deg(s.tmin)} a les ${clock(s.tminAt)} fins a ${deg(s.tmax)} a les ${clock(s.tmaxAt)}.` : `De ${deg(sum.tmin)} a ${deg(sum.tmax)}.`);
+    if (isNum(sum.tmax) && sum.tmax - sum.tmin >= 14) add(55, 'info', 'thermo', T`${deg(sum.tmax - sum.tmin)} de diferència en un sol dia`, s ? T`De ${deg(s.tmin)} a les ${clock(s.tminAt)} fins a ${deg(s.tmax)} a les ${clock(s.tmaxAt)}.` : T`De ${deg(sum.tmin)} a ${deg(sum.tmax)}.`);
   } else {
     const hot = top(rows, 'tmax'), cold = top(rows, 'tmin', -1);
-    if (hot) add(66, 'info', 'sun', `El dia més calorós, ${on(hot.d)}`, `La màxima va ser de ${deg(hot.tmax)}.`);
-    if (cold) add(65, 'info', 'thermo', `El dia més fred, ${on(cold.d)}`, `La mínima va ser de ${deg(cold.tmin)}.`);
+    if (hot) add(66, 'info', 'sun', T`El dia més calorós, ${on(hot.d)}`, T`La màxima va ser de ${deg(hot.tmax)}.`);
+    if (cold) add(65, 'info', 'thermo', T`El dia més fred, ${on(cold.d)}`, T`La mínima va ser de ${deg(cold.tmin)}.`);
     const w = top(rows, 'rain');
-    if (sum.rain > 0) add(70, 'info', 'rain', `${num(sum.rain)} mm de pluja`, `${q.wet.length ? `Va ploure ${plural(q.wet.length, 'dia', 'dies')}. ` : ''}El més plujós va ser ${on(w.d)}, amb ${num(w.rain)} mm.`);
-    else if (sum.rain === 0) add(60, 'info', 'drop', 'Ni una gota de pluja', `L’estació no va recollir aigua en ${plural(rows.length, 'dia', 'dies')}.`);
+    if (sum.rain > 0) add(70, 'info', 'rain', T`${num(sum.rain)} mm de pluja`, T`${q.wet.length ? T`Va ploure ${plural(q.wet.length, T`dia`, T`dies`)}. ` : ''}El més plujós va ser ${on(w.d)}, amb ${num(w.rain)} mm.`);
+    else if (sum.rain === 0) add(60, 'info', 'drop', T`Ni una gota de pluja`, T`L’estació no va recollir aigua en ${plural(rows.length, T`dia`, T`dies`)}.`);
     const warm = rows.filter((r) => r.tmin >= 20).length, hot30 = rows.filter((r) => r.tmax >= 30).length;
-    if (hot30) add(58, 'warn', 'sun', `${plural(hot30, 'dia', 'dies')} de 30° o més`, warm ? `${warm === 1 ? 'Una nit no va' : `${num(warm, 0)} nits no van`} baixar de 20°.` : 'Cap nit es va quedar per sobre de 20°.');
+    if (hot30) add(58, 'warn', 'sun', T`${plural(hot30, T`dia`, T`dies`)} de 30° o més`, warm ? T`${warm === 1 ? T`Una nit no va` : T`${num(warm, 0)} nits no van`} baixar de 20°.` : T`Cap nit es va quedar per sobre de 20°.`);
   }
   const ice = rows.filter((r) => r.tmin <= 0).length;
-  if (ice) add(75, 'alert', 'snow', single ? 'Va glaçar' : `${plural(ice, 'dia', 'dies')} amb glaçada`, single ? `La mínima va ser de ${deg(sum.tmin)}${at(s?.tminAt)}.` : `La temperatura va baixar a zero o menys. La més baixa va ser de ${deg(sum.tmin)}.`);
+  if (ice) add(75, 'alert', 'snow', single ? T`Va glaçar` : T`${plural(ice, T`dia`, T`dies`)} amb glaçada`, single ? T`La mínima va ser de ${deg(sum.tmin)}${at(s?.tminAt)}.` : T`La temperatura va baixar a zero o menys. La més baixa va ser de ${deg(sum.tmin)}.`);
   if (sum.gust >= 40) {
     const g = top(rows, 'gust'), when = single ? at(q.points.find((p) => p.gust === g.gust)?.m) : ` ${on(g.d)}`;
-    add(72, sum.gust >= 50 ? 'alert' : 'warn', 'wind', `Ratxa de ${num(sum.gust, 0)} km/h`, `La més forta va arribar${when}.`);
+    add(72, sum.gust >= 50 ? 'alert' : 'warn', 'wind', T`Ratxa de ${num(sum.gust, 0)} km/h`, T`La més forta va arribar${when}.`);
   }
 
   const compare = (list, title, name) => {
     const t = mean(col(list, 'tavg')), r = total(col(list, 'rain'));
     if (list.length < q.n * 0.8 || !isNum(t) || !isNum(sum.tavg)) return;
     const d = sum.tavg - t;
-    add(Math.abs(d) >= 2 ? 62 : 40, 'info', 'chart', Math.abs(d) < 0.5 ? `Gairebé igual que ${title}` : `${deg(Math.abs(d))} més ${d > 0 ? 'càlid' : 'fred'} que ${title}`,
-      `La mitjana ${name} va ser de ${deg(t)}${isNum(r) && isNum(sum.rain) && (r > 0 || sum.rain > 0) ? `. Hi van caure ${num(r)} mm, i ${single ? 'aquest dia' : 'en aquestes dates'}, ${num(sum.rain)}` : ''}.`);
+    add(Math.abs(d) >= 2 ? 62 : 40, 'info', 'chart', Math.abs(d) < 0.5 ? T`Gairebé igual que ${title}` : T`${deg(Math.abs(d))} ${d > 0 ? T`més càlid` : T`més fred`} que ${title}`,
+      T`La mitjana ${name} va ser de ${deg(t)}${isNum(r) && isNum(sum.rain) && (r > 0 || sum.rain > 0) ? T`. Hi van caure ${num(r)} mm, i ${single ? T`aquest dia` : T`en aquestes dates`}, ${num(sum.rain)}` : ''}.`);
   };
-  compare(q.prev, single ? 'el dia anterior' : isMonth(q) ? 'el mes anterior' : 'el període anterior', single ? 'del dia abans' : 'd’abans');
+  compare(q.prev, single ? T`el dia anterior` : isMonth(q) ? T`el mes anterior` : T`el període anterior`, single ? T`del dia abans` : T`d’abans`);
   const back = (d) => addDays(`${+d.slice(0, 4) - 1}${d.slice(4) === '-02-29' ? '-02-28' : d.slice(4)}`, 0);
-  if (q.n <= 366) compare(q.all.filter((r) => r.d >= back(q.from) && r.d <= back(q.to)), 'un any abans', 'd’un any abans');
+  if (q.n <= 366) compare(q.all.filter((r) => r.d >= back(q.from) && r.d <= back(q.to)), T`un any abans`, T`d’un any abans`);
 
   const lost = q.n - rows.length;
-  if (lost) add(30, 'info', 'alert', `${lost === 1 ? 'Falta 1 dia' : `Falten ${num(lost, 0)} dies`} de dades`, 'L’estació no va enviar lectures aquests dies, i no compten per als resums.');
-  else if (q.to === c.date) add(30, 'info', 'chart', 'El dia d’avui encara no s’ha acabat', 'Les xifres d’avui poden canviar fins a mitjanit.');
+  if (lost) add(30, 'info', 'alert', T`${lost === 1 ? T`Falta 1 dia` : T`Falten ${num(lost, 0)} dies`} de dades`, T`L’estació no va enviar lectures aquests dies, i no compten per als resums.`);
+  else if (q.to === c.date) add(30, 'info', 'chart', T`El dia d’avui encara no s’ha acabat`, T`Les xifres d’avui poden canviar fins a mitjanit.`);
   return out.sort((a, b) => b.prio - a.prio);
 }
 
@@ -245,13 +245,13 @@ export function dayExtremes(q) {
   const P = q.points;
   if (!q.single || !P.length) return null;
   const items = [];
-  const add = (label, k, dir, fmt, min = -Infinity) => { const p = top(P, k, dir); if (p && p[k] > min) items.push({ label, value: fmt(p[k]), date: `A les ${clock(p.m)}` }); };
-  add('Temperatura màxima', P.some((p) => isNum(p.thi)) ? 'thi' : 'temp', 1, deg);
-  add('Temperatura mínima', P.some((p) => isNum(p.tlo)) ? 'tlo' : 'temp', -1, deg);
-  add('Ratxa més forta', 'gust', 1, (v) => `${num(v, 0)} km/h`, 0);
-  add('Humitat màxima', 'hum', 1, (v) => `${num(v, 0)} %`);
-  add('Humitat mínima', 'hum', -1, (v) => `${num(v, 0)} %`);
-  add('Sol més intens', 'solar', 1, (v) => `${num(v, 0)} W/m²`, 0);
+  const add = (label, k, dir, fmt, min = -Infinity) => { const p = top(P, k, dir); if (p && p[k] > min) items.push({ label, value: fmt(p[k]), date: T`A les ${clock(p.m)}` }); };
+  add(T`Temperatura màxima`, P.some((p) => isNum(p.thi)) ? 'thi' : 'temp', 1, deg);
+  add(T`Temperatura mínima`, P.some((p) => isNum(p.tlo)) ? 'tlo' : 'temp', -1, deg);
+  add(T`Ratxa més forta`, 'gust', 1, (v) => `${num(v, 0)} km/h`, 0);
+  add(T`Humitat màxima`, 'hum', 1, (v) => `${num(v, 0)} %`);
+  add(T`Humitat mínima`, 'hum', -1, (v) => `${num(v, 0)} %`);
+  add(T`Sol més intens`, 'solar', 1, (v) => `${num(v, 0)} W/m²`, 0);
   return items;
 }
 
@@ -259,16 +259,16 @@ export function periodCuriosities(q) {
   const out = [];
   const add = (value, unit, text) => out.push({ value, unit, text });
   const { sum, single, c } = q, { st } = c;
-  const when = single ? 'aquell dia' : 'aquells dies';
-  if (sum.rain >= 1) add(num(sum.rain * 100, 0), 'litres', `Aigua que va caure ${when} sobre una teulada de 100 m². Omple unes ${num((sum.rain * 100) / 150, 0)} banyeres.`);
-  if (sum.kwh >= 0.05) add(num(sum.kwh), 'kWh/m²', `Energia del sol rebuda ${when}. Un metre quadrat de placa solar en trauria per carregar el mòbil unes ${num((sum.kwh * 200) / 15, 0)} vegades.`);
-  if (sum.run >= 1) add(num(sum.run, 0), 'km', `Distància que va recórrer ${when} l’aire que passava per l’estació.`);
+  const when = single ? T`aquell dia` : T`aquells dies`;
+  if (sum.rain >= 1) add(num(sum.rain * 100, 0), T`litres`, T`Aigua que va caure ${when} sobre una teulada de 100 m². Omple unes ${num((sum.rain * 100) / 150, 0)} banyeres.`);
+  if (sum.kwh >= 0.05) add(num(sum.kwh), 'kWh/m²', T`Energia del sol rebuda ${when}. Un metre quadrat de placa solar en trauria per carregar el mòbil unes ${num((sum.kwh * 200) / 15, 0)} vegades.`);
+  if (sum.run >= 1) add(num(sum.run, 0), 'km', T`Distància que va recórrer ${when} l’aire que passava per l’estació.`);
   const a = sunTimes(q.from, st.lat, st.lon).length, b = sunTimes(q.to, st.lat, st.lon).length;
   if (single) {
-    add(duration(a), '', 'De claror, de la sortida a la posta del sol.');
+    add(duration(a), '', T`De claror, de la sortida a la posta del sol.`);
     const m = moonPhase(Date.parse(`${q.from}T21:00:00Z`));
-    add(capital(moonName(m)), '', `Aquella nit tenia il·luminat un ${num((1 - Math.cos(2 * Math.PI * m)) * 50, 0)}% de la cara que veiem.`);
-  } else if (Math.abs(b - a) >= 1 && q.n <= 200) add(num(Math.abs(b - a), 0), 'minuts', `De claror que es van ${b > a ? 'guanyar' : 'perdre'} entre el primer dia i l’últim.`);
+    add(capital(moonName(m)), '', T`Aquella nit tenia il·luminat un ${num((1 - Math.cos(2 * Math.PI * m)) * 50, 0)}% de la cara que veiem.`);
+  } else if (Math.abs(b - a) >= 1 && q.n <= 200) add(num(Math.abs(b - a), 0), T`minuts`, T`De claror que es van ${b > a ? T`guanyar` : T`perdre`} entre el primer dia i l’últim.`);
   return out;
 }
 

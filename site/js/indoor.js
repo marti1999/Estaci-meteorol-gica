@@ -1,6 +1,7 @@
 // L'interior de casa: lectures de la placa i conclusions. Funcions pures, sense DOM.
 import { isNum, localParts, addDays, absHumidity } from './meteo.js';
 import { num, deg, clock } from './format.js';
+import { T } from './i18n.js';
 
 const STALE_MIN = 20; // la placa envia cada 5 minuts
 const STEP = 5;
@@ -40,8 +41,8 @@ export function indoorContext(raw, out, nowMs) {
   };
 }
 
-export const tempVerdict = (t) => (!isNum(t) ? 'Sense dades' : t < 17 ? 'Fa fred' : t < 19 ? 'Fresca' : t <= 24 ? 'Confortable' : t <= 27 ? 'Calorosa' : 'Fa massa calor');
-export const humVerdict = (h) => (!isNum(h) ? 'Sense dades' : h < 30 ? 'Aire massa sec' : h < 40 ? 'Una mica seca' : h <= 60 ? 'Nivell ideal' : h <= 70 ? 'Una mica alta' : 'Massa humitat');
+export const tempVerdict = (t) => (!isNum(t) ? T`Sense dades` : t < 17 ? T`Fa fred` : t < 19 ? T`Fresca` : t <= 24 ? T`Confortable` : t <= 27 ? T`Calorosa` : T`Fa massa calor`);
+export const humVerdict = (h) => (!isNum(h) ? T`Sense dades` : h < 30 ? T`Aire massa sec` : h < 40 ? T`Una mica seca` : h <= 60 ? T`Nivell ideal` : h <= 70 ? T`Una mica alta` : T`Massa humitat`);
 
 /** Un sol consell: el que més convé ara mateix. */
 export function indoorTip(c) {
@@ -50,25 +51,25 @@ export function indoorTip(c) {
   const raining = (out.cur.rate ?? 0) > 0;
   const d = isNum(diff) ? num(Math.abs(diff)) : null;
   if (isNum(diff) && cur.temp >= 25 && diff >= 2) {
-    return raining ? { icon: 'rain', title: `A fora s’hi està ${d}° més fresc, però plou`, text: 'Quan pari, obre les finestres i la casa es refrescarà.' }
-      : { icon: 'window', title: `Obre les finestres: a fora s’hi està ${d}° més fresc`, text: 'És la manera més ràpida de refrescar la casa.' };
+    return raining ? { icon: 'rain', title: T`A fora s’hi està ${d}° més fresc, però plou`, text: T`Quan pari, obre les finestres i la casa es refrescarà.` }
+      : { icon: 'window', title: T`Obre les finestres: a fora s’hi està ${d}° més fresc`, text: T`És la manera més ràpida de refrescar la casa.` };
   }
-  if (isNum(diff) && cur.temp >= 24 && diff <= -2) return { icon: 'sun', title: 'Tanca finestres i persianes', text: `A fora fa ${d}° més. Si obres, entrarà la calor.` };
+  if (isNum(diff) && cur.temp >= 24 && diff <= -2) return { icon: 'sun', title: T`Tanca finestres i persianes`, text: T`A fora fa ${d}° més. Si obres, entrarà la calor.` };
   if (isNum(cur.hum) && cur.hum > 60) {
     const dryer = !out.stale && isNum(cur.temp) && isNum(out.cur.temp) && isNum(out.cur.hum) && absHumidity(out.cur.temp, out.cur.hum) < absHumidity(cur.temp, cur.hum) - 1;
-    return dryer ? { icon: 'window', title: 'Ventila 10 minuts per treure humitat', text: `A dins hi ha un ${num(cur.hum, 0)} % d’humitat, i l’aire de fora en porta menys.` }
-      : { icon: 'drop', title: 'Humitat alta a dins', text: 'Ventilar ara no ajudaria, perquè l’aire de fora també és humit. Un deshumidificador sí.' };
+    return dryer ? { icon: 'window', title: T`Ventila 10 minuts per treure humitat`, text: T`A dins hi ha un ${num(cur.hum, 0)} % d’humitat, i l’aire de fora en porta menys.` }
+      : { icon: 'drop', title: T`Humitat alta a dins`, text: T`Ventilar ara no ajudaria, perquè l’aire de fora també és humit. Un deshumidificador sí.` };
   }
-  if (isNum(cur.hum) && cur.hum < 30) return { icon: 'drop', title: 'L’aire de casa és molt sec', text: 'La calefacció l’asseca. Un humidificador o roba estesa a dins ajuden.' };
-  if (isNum(cur.temp) && cur.temp < 17) return { icon: 'shirt', title: 'La casa s’ha refredat', text: `A dins hi ha ${deg(cur.temp)}, per sota del que és confortable.` };
-  return { icon: 'thermo', title: 'A casa s’hi està bé', text: isNum(diff) && Math.abs(diff) >= 1 ? `A dins hi ha ${d}° ${diff > 0 ? 'més' : 'menys'} que a fora.` : 'No cal fer res.' };
+  if (isNum(cur.hum) && cur.hum < 30) return { icon: 'drop', title: T`L’aire de casa és molt sec`, text: T`La calefacció l’asseca. Un humidificador o roba estesa a dins ajuden.` };
+  if (isNum(cur.temp) && cur.temp < 17) return { icon: 'shirt', title: T`La casa s’ha refredat`, text: T`A dins hi ha ${deg(cur.temp)}, per sota del que és confortable.` };
+  return { icon: 'thermo', title: T`A casa s’hi està bé`, text: isNum(diff) && Math.abs(diff) >= 1 ? T`A dins hi ha ${d}° ${diff > 0 ? T`més que a fora` : T`menys que a fora`}.` : T`No cal fer res.` };
 }
 
 export function indoorNote(c) {
-  if (!c.cur) return 'La placa encara no ha enviat cap lectura.';
-  if (c.stale) return `La placa no envia dades des de fa ${c.ageMin < 120 ? `${num(c.ageMin, 0)} minuts` : c.ageMin < 2880 ? `${num(c.ageMin / 60, 0)} hores` : `${num(c.ageMin / 1440, 0)} dies`}. Comprova que estigui endollada i tingui wifi.`;
+  if (!c.cur) return T`La placa encara no ha enviat cap lectura.`;
+  if (c.stale) return T`La placa no envia dades des de fa ${c.ageMin < 120 ? T`${num(c.ageMin, 0)} minuts` : c.ageMin < 2880 ? T`${num(c.ageMin / 60, 0)} hores` : T`${num(c.ageMin / 1440, 0)} dies`}. Comprova que estigui endollada i tingui wifi.`;
   const at = localParts(c.cur.t * 1000, c.out.st.tz).minute;
-  return `Última lectura a les ${clock(at)}.${isNum(c.day?.tmin) ? ` Avui: mínima ${deg(c.day.tmin)}, màxima ${deg(c.day.tmax)}.` : ''}`;
+  return T`Última lectura a les ${clock(at)}.${isNum(c.day?.tmin) ? T` Avui: mínima ${deg(c.day.tmin)}, màxima ${deg(c.day.tmax)}.` : ''}`;
 }
 
 export function indoorDays(daily, from, to) {

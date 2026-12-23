@@ -7,7 +7,7 @@ Tot el que cal saber per mantenir aquesta web sense haver-la vist mai. El [READM
 - Web estàtica de l'estació ILLIDE13 (VEVOR YT60234), a Lliçà de Vall, Vallès Oriental. Dades des del 9-7-2025.
 - Web: <https://marti1999.github.io/Estaci-meteorol-gica/>. Es publica sola amb cada canvi a `main`.
 - HTML, CSS i JavaScript sense dependències ni compilació. Node 20 o superior per als scripts.
-- Textos, comentaris i commits en català.
+- Textos, comentaris i commits en català. La web surt en català, castellà i anglès (vegeu «Idiomes»).
 - `npm test` abans de cada canvi. `npm run demo && npm run serve` per veure-la amb dades d'exemple, sense clau.
 
 ```
@@ -99,12 +99,22 @@ Si canvia l'adreça de la web, cal actualitzar `ALLOWED_ORIGIN` a `interior/work
 - **Contingut:** conclusions ja fetes i curiositats, no només xifres. Els consells no han de ser massa bàsics.
 - **«Com està muntat»** (`#muntatge`, a `site/index.html`) és per explicar-ho a amics. S'ha d'actualitzar si canvia l'arquitectura, però sense noms de secrets ni l'adreça del Worker.
 
+## Idiomes
+
+La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'hagi triat a mà (a dalt a la dreta, desat al navegador) i després la llista d'idiomes del dispositiu. Si no hi ha ni català, ni castellà, ni anglès, surt en anglès. Ho fa l'script del principi de `site/index.html`.
+
+- El text original és el català, escrit al codi. Tot text que es veu ha d'anar amb T: ``T`Avui: mínima ${deg(a)}` ``. Els d'`index.html` es tradueixen sols.
+- Les traduccions són a `site/js/es.js` i `site/js/en.js`, amb el text català com a clau i `{0}`, `{1}`… al lloc dels valors. L'ordre dels valors pot canviar.
+- **Si canvies o afegeixes un text en català, posa'l també als dos fitxers.** `npm test` falla i diu quins falten o sobren.
+- No posis T en constants de fora de les funcions a `meteo.js`, `insights.js`, `period.js` ni `indoor.js`: els tests canvien d'idioma sense tornar a carregar els fitxers.
+- Dates, articles i números: `site/js/format.js`. Les dades i la tasca de GitHub no depenen de l'idioma.
+
 ## Abans de tocar la web
 
 - Cada secció ha de tenir sentit en directe i amb «Tria dates», o amagar-se (`per` a `site/js/app.js`).
 - `site/js/readings.js`, `clean.js`, `meteo.js` i `forecast.js` s'executen a GitHub i també al navegador.
 - La tasca fa commits a `main`: fes `git pull --rebase` abans de pujar res.
-- En publicar, `scripts/stamp.mjs` posa una versió a les adreces del CSS i del JavaScript, perquè el navegador no barregi fitxers nous amb d'altres de desats. Els scripts de `site/js/` s'han d'importar amb `from './nom.js'`.
+- En publicar, `scripts/stamp.mjs` posa una versió a les adreces del CSS i del JavaScript, perquè el navegador no barregi fitxers nous amb d'altres de desats. Els scripts de `site/js/` s'han d'importar amb `from './nom.js'` o `import('./nom.js')`.
 - El fons de la capçalera és el temps real. Les animacions han de ser només CSS amb `transform` i `opacity`, sense vídeo ni bucles de JavaScript, i s'aturen quan no es veuen. Prova-les amb `?cel=pluja`, `nuvols`, `sol` o `nit`.
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.

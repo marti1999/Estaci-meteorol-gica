@@ -44,6 +44,7 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `config.json` | Identificador, lloc i coordenades arrodonides |
 | `site/js/insights.js` | Conclusions, consells, rècords i curiositats |
 | `site/js/period.js` | Dates triades: setmanes, mesos, hores i conclusions d'un període passat |
+| `site/js/i18n.js`, `es.js`, `en.js` | Idiomes: el català és l'original i els altres dos fitxers en són les traduccions |
 | `site/js/meteo.js` | Càlculs de sol, lluna, vent i humitat |
 | `site/js/charts.js`, `scene.js` | Gràfics i paisatge animat de la capçalera. Per provar un cel: `?cel=pluja`, `nuvols`, `sol` o `nit` |
 | `site/js/menu.js` | Menú del mòbil i parallax |
