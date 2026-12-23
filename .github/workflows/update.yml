@@ -36,6 +36,8 @@ jobs:
           fi
       - uses: actions/checkout@v7
         if: steps.pages.outputs.ready == 'true'
+        with:
+          ref: main # si ha fet cua, ha de veure les lectures que ha desat l'execució anterior
       - uses: actions/setup-node@v7
         if: steps.pages.outputs.ready == 'true'
         with:
