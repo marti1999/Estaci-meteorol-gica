@@ -72,7 +72,7 @@ test('historial: descoberta i pressupost de peticions', async () => {
   const got = await discover(async (_, q) => { calls.push(q); return calls.length <= 2 ? [{ obsTimeLocal: `${q.endDate.slice(0, 4)}-${q.endDate.slice(4, 6)}-${q.endDate.slice(6)} 23:59:00` }] : []; }, '2026-12-23');
   assert.deepEqual(got, ['2026-11-21', '2026-12-22']); assert.equal(calls.length, 14);
   assert.equal(allowance([], NOW), 150);
-  assert.equal(allowance([{ t: NOW - 36e5, n: 940 }], NOW), 60);
+  assert.equal(allowance([{ t: NOW - 36e5, n: 740 }], NOW), 60);
   assert.equal(allowance([{ t: NOW - 36e5, n: 1100 }], NOW), 0);
   assert.equal(allowance([{ t: NOW - 25 * 36e5, n: 1100 }], NOW), 150);
 });

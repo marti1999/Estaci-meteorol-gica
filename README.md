@@ -4,12 +4,12 @@ Web de l'estació [ILLIDE13](https://www.wunderground.com/dashboard/pws/ILLIDE13
 
 ## Com funciona
 
-1. Cada 15 minuts, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
+1. Cada 5 minuts, si GitHub llança la tasca a temps, GitHub Actions executa `scripts/update.mjs`, que demana les lectures a l'API de Weather Underground i la previsió a Open-Meteo.
 2. Publica la web amb un únic fitxer de dades, `site/data/weather.json`. Qui visita la web només llegeix aquest fitxer.
-3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 1.000 peticions cada 24 hores, perquè amb les actualitzacions normals (unes 300) no s'arribi mai al límit gratuït de 1.500.
+3. Cada dia complet es guarda, tal com ha arribat, a `data/raw/AAAA-MM-DD.csv`. El primer cop recupera tot l'historial, per tandes: s'atura a 800 peticions cada 24 hores, perquè amb les actualitzacions normals (600 com a màxim) no s'arribi mai al límit gratuït de 1.500.
 4. `scripts/clean.mjs` busca lectures impossibles, com un salt de 34° a 50° que torna a 34° o una ratxa de 300 km/h, i les substitueix per un valor entre la d'abans i la de després. Els rècords i els resums es calculen després de corregir. La llista de canvis és a `data/corrections.json` i a la web. El clima de referència (1991–2020) es calcula una sola vegada.
 
-GitHub pot endarrerir les tasques programades quan va carregat, així que alguna actualització pot trigar més de 15 minuts.
+GitHub pot endarrerir les tasques programades quan va carregat, així que alguna actualització pot trigar força més.
 
 ## Posada en marxa
 

@@ -10,9 +10,9 @@ import { addDays, localParts, summarize, isNum } from '../site/js/meteo.js';
 
 const root = new URL('../', import.meta.url);
 const RAW = new URL('data/raw/', root);
-// Weather Underground permet 1.500 peticions al dia i 30 per minut. El dia a dia en gasta unes 300;
-// la recuperació de l'historial s'atura en arribar a 1.000 en les últimes 24 hores.
-const HISTORY_BUDGET = 1000;
+// Weather Underground permet 1.500 peticions al dia i 30 per minut. El dia a dia en gasta 600 com a màxim;
+// la recuperació de l'historial s'atura en arribar a 800 en les últimes 24 hores.
+const HISTORY_BUDGET = 800;
 const PER_RUN = 150;
 
 const compact = (d) => d.replaceAll('-', '');
