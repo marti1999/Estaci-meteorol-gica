@@ -21,9 +21,11 @@ export function demoData(config, nowMs) {
     const dry = i < 9;
     const wet = i === 9 || (!dry && rand() < 0.17);
     const tmax = r1(n.tmax + an + (wet ? -2 : 0.6)), tmin = r1(n.tmin + an * 0.8 + (wet ? 1.5 : -0.4) - rand());
+    const hum = Math.round(wet ? 82 : 62 + rand() * 12), press = r1(1017 + an * 1.4 + (wet ? -8 : 3)), gust = r1(12 + rand() ** 3 * 48);
     daily.push({
-      d, tmax, tmin, tavg: r1((tmax + tmin) / 2 - 0.3), hum: Math.round(wet ? 82 : 62 + rand() * 12), wind: r1(2 + rand() * 5),
-      gust: r1(12 + rand() ** 3 * 48), press: r1(1017 + an * 1.4 + (wet ? -8 : 3)), rain: wet ? r1(1.2 + rand() ** 2.4 * 42) : 0,
+      d, tmax, tmin, tavg: r1((tmax + tmin) / 2 - 0.3), hum, hmin: hum - 22, hmax: Math.min(99, hum + 20), fmin: tmin, fmax: tmax, feel: r1((tmax + tmin) / 2), rate: wet ? r1(rand() * 30) : 0, dew: r1(tmin + 1), dmin: r1(tmin - 1), dmax: r1(tmin + 4), pmin: r1(press - 2), pmax: r1(press + 2), wind: r1(2 + rand() * 5),
+      rose: Array.from({ length: 8 }, (_, k) => r1((k === 5 ? 30 : 8) * rand())), kwh: r1(4 + 3 * seasonal(d)), run: Math.round(50 + rand() * 60),
+      gust, press, rain: wet ? r1(1.2 + rand() ** 2.4 * 42) : 0,
       solar: Math.round(500 + 280 * seasonal(d)), uv: Math.round(5 + 4 * seasonal(d)),
     });
   }

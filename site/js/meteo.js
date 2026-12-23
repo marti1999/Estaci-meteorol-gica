@@ -93,6 +93,18 @@ export function windForce(kmh) {
   return steps.find(([max]) => kmh < max)[1];
 }
 
+/** Sensació tèrmica: fred del vent per sota de 10° i xafogor per sobre de 27°. Fórmules del servei meteorològic dels EUA. */
+export function feelsLike(t, hum, wind) {
+  if (!isNum(t)) return null;
+  if (t <= 10 && wind > 4.8) { const v = wind ** 0.16; return Math.min(t, 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v); }
+  if (t >= 27 && hum >= 40) {
+    const f = t * 1.8 + 32, h = hum;
+    const x = -42.379 + 2.04901523 * f + 10.14333127 * h - 0.22475541 * f * h - 6.83783e-3 * f * f - 5.481717e-2 * h * h + 1.22874e-3 * f * f * h + 8.5282e-4 * f * h * h - 1.99e-6 * f * f * h * h;
+    return Math.max(t, (x - 32) / 1.8);
+  }
+  return t;
+}
+
 /** Resum d'un dia a partir dels seus punts. */
 export function summarize(points) {
   const col = (k) => points.map((p) => p[k]).filter(isNum);
@@ -103,6 +115,7 @@ export function summarize(points) {
   // Cada punt resumeix 5 minuts: la màxima i la mínima de l'interval manen sobre la mitjana.
   const hiKey = col('thi').length ? 'thi' : 'temp', loKey = col('tlo').length ? 'tlo' : 'temp';
   const tmax = max(hiKey), tmin = min(loKey);
+  const feel = points.map((p) => feelsLike(p.temp, p.hum, p.wind)).filter(isNum);
   // Energia solar: integra W/m² només entre punts seguits (forats de més de 30 min no compten).
   let wh = 0, windRun = 0;
   for (let i = 1; i < points.length; i++) {
@@ -113,8 +126,9 @@ export function summarize(points) {
   }
   return {
     tmax, tmin, tavg: avg('temp'), tmaxAt: at(hiKey, tmax), tminAt: at(loKey, tmin),
-    hmax: max('hum'), hmin: min('hum'), wind: avg('wind'), gust: max('gust'),
-    pmax: max('press'), pmin: min('press'), rain: max('rain'), solarMax: max('solar'), uv: max('uv'),
+    hmax: max('hum'), hmin: min('hum'), havg: avg('hum'), dmax: max('dew'), dmin: min('dew'), davg: avg('dew'), wind: avg('wind'), gust: max('gust'),
+    pmax: max('press'), pmin: min('press'), pavg: avg('press'), rain: max('rain'), solarMax: max('solar'), uv: max('uv'),
+    fmin: feel.length ? Math.min(...feel) : null, fmax: feel.length ? Math.max(...feel) : null, favg: feel.length ? feel.reduce((a, b) => a + b, 0) / feel.length : null, rate: max('rate'),
     solarKwh: col('solar').length ? wh / 1000 : null, windRun,
   };
 }

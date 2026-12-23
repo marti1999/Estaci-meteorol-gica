@@ -31,13 +31,26 @@ export function toPoints(observations) {
   return [...map.keys()].sort().map((k) => map.get(k));
 }
 
+/** Quilòmetres de vent que han arribat de cada una de les 8 direccions, començant pel nord. Null si no n'ha fet. */
+export function windRose(points) {
+  const km = Array(8).fill(0);
+  for (let i = 1; i < points.length; i++) {
+    const { wind, dir, m } = points[i], h = (m - points[i - 1].m) / 60;
+    if (h > 0 && h <= 0.5 && isNum(wind) && isNum(dir)) km[Math.round((((dir % 360) + 360) % 360) / 45) % 8] += wind * h;
+  }
+  const out = km.map((v) => Math.round(v * 10) / 10);
+  return out.some((v) => v > 0) ? out : null;
+}
+
 export function toDays(points) {
   const by = Map.groupBy ? Map.groupBy(points, (p) => p.d) : points.reduce((m, p) => m.set(p.d, [...(m.get(p.d) ?? []), p]), new Map());
-  const avg = (list, k) => { const a = list.map((p) => p[k]).filter(isNum); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
   const r = (v, n = 1) => (isNum(v) ? +v.toFixed(n) : null);
   return [...by].map(([d, pts]) => {
     const s = summarize(pts);
-    return { d, tmax: r(s.tmax), tmin: r(s.tmin), tavg: r(s.tavg), wind: r(s.wind), gust: r(s.gust), press: r(s.pmax), rain: r(s.rain), solar: r(s.solarMax, 0), uv: r(s.uv, 0), hum: r(avg(pts, 'hum'), 0), dew: r(avg(pts, 'dew')), kwh: r(s.solarKwh, 2), run: r(s.windRun, 0) };
+    return {
+      d, tmax: r(s.tmax), tmin: r(s.tmin), tavg: r(s.tavg), wind: r(s.wind), gust: r(s.gust), press: r(s.pavg), pmin: r(s.pmin), pmax: r(s.pmax), rain: r(s.rain), solar: r(s.solarMax, 0), uv: r(s.uv, 0),
+      hum: r(s.havg, 0), hmin: r(s.hmin, 0), hmax: r(s.hmax, 0), dew: r(s.davg), dmin: r(s.dmin), dmax: r(s.dmax), fmin: r(s.fmin), fmax: r(s.fmax), feel: r(s.favg), rate: r(s.rate), kwh: r(s.solarKwh, 2), run: r(s.windRun, 0), rose: windRose(pts),
+    };
   }).filter((d) => d.tmax !== null || d.rain !== null);
 }
 

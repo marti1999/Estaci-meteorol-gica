@@ -2,7 +2,7 @@
 import { isNum, addDays, daysBetween, summarize, sunPosition, sunTimes, clearSky, moonPhase, moonName } from './meteo.js';
 import { article, num, deg, clock, dayMonth, dayShort, dayFull, dayLong, monthTick, monthYear, plural, capital, duration } from './format.js';
 import { feeling } from './insights.js';
-import { toDays } from './readings.js';
+import { toDays, windRose } from './readings.js';
 
 const WET = 1; // mm: a partir d'aquí un dia compta com a dia de pluja
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -79,26 +79,55 @@ export function group(rows, normals, unit, from, to) {
       name: unit === 'day' ? capital(dayLong(a)) : whole ? capital(monthYear(a)) : a === b ? dayFull(a) : `${dayShort(a)} – ${dayFull(b)}`,
       tick: unit === 'month' ? monthTick(a) : dayShort(a),
       tmax: top(g, 'tmax')?.tmax ?? null, tmin: top(g, 'tmin', -1)?.tmin ?? null, amax: mean(col(g, 'tmax')), amin: mean(col(g, 'tmin')),
-      rain: total(col(g, 'rain')), nmax: mean(n.map((q) => q.tmax)), nmin: mean(n.map((q) => q.tmin)),
+      rain: total(col(g, 'rain')), ...others(g), nmax: mean(n.map((q) => q.tmax)), nmin: mean(n.map((q) => q.tmin)),
     });
     a = addDays(b, 1);
   }
   return out;
 }
 
+/** Energia solar d'una hora, comptant també el tram que comença a l'hora anterior. */
+const hourly = (points, h) => {
+  let wh = null;
+  points.forEach((p, i) => {
+    const dt = i ? (p.m - points[i - 1].m) / 60 : 0;
+    if (Math.floor(p.m / 60) === h && isNum(p.solar)) wh = (wh ?? 0) + (dt > 0 && dt <= 0.5 ? p.solar * dt : 0);
+  });
+  return wh === null ? null : wh / 1000;
+};
+
 /** Les 24 hores d'un dia. La pluja arriba acumulada: cada hora és la diferència amb l'anterior. */
 export function hours(d, points) {
   let before = 0;
   return Array.from({ length: 24 }, (_, h) => {
+    const prev = points.filter((p) => Math.floor(p.m / 60) === h - 1).slice(-1);
     const g = points.filter((p) => Math.floor(p.m / 60) === h);
     const s = summarize(g);
     const rain = isNum(s.rain) ? Math.max(0, Math.round((s.rain - before) * 100) / 100) : null;
     if (isNum(s.rain)) before = Math.max(before, s.rain);
-    return { unit: 'hour', from: d, to: d, count: g.length, h, name: `De ${h} a ${h + 1} h`, tick: `${h} h`, tmax: s.tmax, tmin: s.tmin, gust: s.gust, rain, nmax: null, nmin: null };
+    return { unit: 'hour', from: d, to: d, count: g.length, h, name: `De ${h} a ${h + 1} h`, tick: `${h} h`, tmax: s.tmax, tmin: s.tmin, rain, hum: s.havg, hmin: s.hmin, hmax: s.hmax, dew: s.davg, dmin: s.dmin, dmax: s.dmax, press: s.pavg, pmin: s.pmin, pmax: s.pmax,
+      wind: s.wind, gust: s.gust, solar: s.solarMax, uv: s.uv, kwh: hourly(points, h), feel: s.favg, fmin: s.fmin, fmax: s.fmax, rate: s.rate, rose: windRose([...prev, ...g]), nmax: null, nmin: null };
   });
 }
 
 // ---------- Resum del període ----------
+// Magnituds de cada barra, a més de temperatura i pluja: mitjana, mínima o màxima dels dies.
+const MEANS = ['hum', 'dew', 'press', 'wind', 'feel'], LOWS = ['hmin', 'dmin', 'pmin', 'fmin'], HIGHS = ['hmax', 'dmax', 'pmax', 'fmax', 'rate', 'gust', 'solar', 'uv'];
+function others(g) {
+  const roses = g.map((r) => r.rose).filter(Boolean);
+  return Object.fromEntries([
+    ...MEANS.map((k) => [k, mean(col(g, k))]), ...LOWS.map((k) => [k, top(g, k, -1)?.[k] ?? null]), ...HIGHS.map((k) => [k, top(g, k)?.[k] ?? null]),
+    ['kwh', total(col(g, 'kwh'))],
+    ['rose', roses.length ? roses[0].map((_, i) => roses.reduce((s, r) => s + r[i], 0)) : null],
+  ]);
+}
+/** Direcció d'on ha vingut més vent (0 = nord, 1 = nord-est…) i quina part del total representa. */
+export function mainWind(rose) {
+  if (!rose) return null;
+  const i = rose.indexOf(Math.max(...rose));
+  return { i, share: rose[i] / rose.reduce((a, b) => a + b, 0) };
+}
+
 export const allDays = (c) => [...c.daily, ...toDays(c.today)];
 
 export function buildPeriod(c, p, points = [], prevPoints = []) {
@@ -109,7 +138,7 @@ export function buildPeriod(c, p, points = [], prevPoints = []) {
   const avg = (k) => mean(col(rows, k));
   const sum = {
     tavg: avg('tavg'), tmax: top(rows, 'tmax')?.tmax ?? null, tmin: top(rows, 'tmin', -1)?.tmin ?? null,
-    hum: avg('hum'), dew: avg('dew'), wind: avg('wind'), press: s ? mean(col(points, 'press')) : avg('press'), gust: top(rows, 'gust')?.gust ?? null, rain: total(col(rows, 'rain')),
+    hum: avg('hum'), dew: avg('dew'), wind: avg('wind'), press: avg('press'), gust: top(rows, 'gust')?.gust ?? null, rain: total(col(rows, 'rain')),
     uv: top(rows, 'uv')?.uv ?? null, solar: top(rows, 'solar')?.solar ?? null, kwh: total(col(rows, 'kwh')), run: total(col(rows, 'run')),
   };
   // El dia d'avui encara no té la màxima ni la mínima definitives: no es compara amb el normal.

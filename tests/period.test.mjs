@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import * as P from '../site/js/period.js';
 import * as I from '../site/js/insights.js';
-import { addDays } from '../site/js/meteo.js';
-import { fromCsv } from '../site/js/readings.js';
+import { addDays, feelsLike } from '../site/js/meteo.js';
+import { fromCsv, toDays } from '../site/js/readings.js';
 import { publishDays } from '../scripts/update.mjs';
 import { demoData } from '../scripts/demo.mjs';
 
@@ -33,6 +33,21 @@ test('la pluja de cada hora suma la del dia', () => {
   const h = P.hours('2026-07-10', pts);
   assert.equal(h.length, 24); assert.equal(h.reduce((s, x) => s + x.rain, 0), 15); assert.equal(h[7].rain, 0);
   assert.equal(P.hours('2026-07-10', pts.slice(0, 12))[5].tmax, null);
+});
+test('vent: direcció dominant per hores i per setmanes', () => {
+  const pts = Array.from({ length: 288 }, (_, i) => ({ d: '2026-07-10', m: i * 5, temp: 20, hum: 50 + (i % 12), wind: i < 144 ? 2 : 10, dir: i < 144 ? 350 : 225 }));
+  const h = P.hours('2026-07-10', pts), [day] = toDays(pts);
+  assert.equal(P.mainWind(h[0].rose).i, 0); assert.equal(P.mainWind(h[20].rose).i, 5); assert.equal(P.mainWind(day.rose).i, 5);
+  assert.ok(Math.abs(h.reduce((s, x) => s + x.rose.reduce((a, b) => a + b, 0), 0) - day.run) < 1.5);
+  assert.deepEqual([day.hmin, day.hmax], [50, 61]); assert.equal(P.mainWind(null), null);
+  const [w] = P.group([day, { ...day, d: '2026-07-11', hmax: 99, rose: null }], null, 'week', '2026-07-06', '2026-07-12');
+  assert.equal(w.hmax, 99); assert.equal(P.mainWind(w.rose).i, 5);
+});
+test('valors derivats: sensació i energia solar', () => {
+  assert.ok(Math.abs(feelsLike(0, 50, 30) - -6.5) < 0.2); assert.ok(Math.abs(feelsLike(32, 70, 0) - 40.4) < 0.7);
+  assert.equal(feelsLike(18, 60, 10), 18); assert.equal(feelsLike(null, 1, 1), null);
+  const pts = Array.from({ length: 288 }, (_, i) => ({ d: '2026-07-10', m: i * 5, temp: 20, solar: i > 100 && i < 200 ? 600 : 0 }));
+  assert.ok(Math.abs(P.hours('2026-07-10', pts).reduce((s, x) => s + x.kwh, 0) - toDays(pts)[0].kwh) < 0.01);
 });
 test('moure i retallar períodes', () => {
   assert.deepEqual(P.shift({ from: '2026-03-01', to: '2026-03-31' }, -1), { from: '2026-02-01', to: '2026-02-28' });

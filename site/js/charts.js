@@ -1,4 +1,4 @@
-import { isNum } from './meteo.js';
+import { isNum, windPoint } from './meteo.js';
 import { num, clock } from './format.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -142,61 +142,95 @@ function xLabels(svg, bars, x, H, W) {
   }
 }
 
-export function tempHistory(svg, bars, pick) {
-  clear(svg);
-  const W = svg.clientWidth, H = svg.clientHeight, L = 44, T = 12, b = 26;
-  const vals = bars.flatMap((d) => [d.tmax, d.tmin, d.nmax, d.nmin]).filter(isNum);
-  if (!vals.length || !W) { empty(svg); return; }
-  const ticks = niceTicks(Math.min(...vals), Math.max(...vals));
+/** Escala, eixos i amplada de barra comuns a tots els gràfics de l'historial. */
+function frame(svg, bars, ticks, T, max) {
+  const W = svg.clientWidth, H = svg.clientHeight, L = 44, b = 26;
   const slot = (W - L - 6) / bars.length;
   const x = (i) => L + slot * (i + 0.5);
   const y = (v) => T + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - T - b);
-  axis(svg, ticks, y, W, L, 1);
-  const n = bars.map((d, i) => [i, d]).filter(([, d]) => isNum(d.nmax));
+  axis(svg, ticks, y, W, L, ticks[1] - ticks[0] < 0.5 ? 2 : 1);
+  xLabels(svg, bars, x, H, W);
+  return { W, H, L, slot, x, y, w: Math.max(1.5, Math.min(max, slot > 14 ? slot * (max > 30 ? 0.7 : 0.6) : slot - 2)) };
+}
+const dim = (nodes) => (k) => nodes.forEach((r, i) => r?.setAttribute('opacity', k === null || k === i ? 1 : 0.45));
+const about = (svg, name) => svg.setAttribute('aria-label', `${name}. Fes servir les fletxes per recórrer-lo.`);
+
+/** De la mínima a la màxima de cada barra. `lo`, `hi` i `avg` són els camps; `band` hi posa el clima de referència. */
+export function rangeHistory(svg, bars, o, pick) {
+  clear(svg);
+  const has = (d) => isNum(d[o.hi]) && isNum(d[o.lo]);
+  const vals = bars.flatMap((d) => [d[o.hi], d[o.lo], ...(o.band ? [d.nmax, d.nmin] : [])]).filter(isNum);
+  if (!bars.some(has) || !svg.clientWidth) { empty(svg); return; }
+  const ticks = niceTicks(Math.min(...vals), Math.max(...vals)).filter((t) => t <= (o.max ?? Infinity));
+  const { x, y, w } = frame(svg, bars, ticks, 12, 26);
+  const n = o.band ? bars.map((d, i) => [i, d]).filter(([, d]) => isNum(d.nmax)) : [];
   if (n.length > 1) {
     const top = n.map(([i, d]) => `${x(i)} ${y(d.nmax)}`), bot = n.map(([i, d]) => `${x(i)} ${y(d.nmin)}`).reverse();
     svg.append(el('path', { d: `M${top.join('L')}L${bot.join('L')}Z`, fill: 'var(--yday)', opacity: 0.3 }));
   }
-  const w = Math.max(1.5, Math.min(26, slot > 14 ? slot * 0.6 : slot - 2));
   const nodes = bars.map((d, i) => {
-    if (!isNum(d.tmax) || !isNum(d.tmin)) return null;
-    const r = el('rect', { x: x(i) - w / 2, y: y(d.tmax), width: w, height: Math.max(2, y(d.tmin) - y(d.tmax)), rx: Math.min(4, w / 2), fill: 'var(--today)' });
+    if (!has(d)) return null;
+    const r = el('rect', { x: x(i) - w / 2, y: y(d[o.hi]), width: w, height: Math.max(2, y(d[o.lo]) - y(d[o.hi])), rx: Math.min(4, w / 2), fill: o.color });
     svg.append(r); return r;
   });
-  xLabels(svg, bars, x, H, W);
-  svg.setAttribute('aria-label', 'Temperatures mínima i màxima del període. Hi ha una taula més avall.');
+  about(svg, o.name);
+  const v = (q) => `${num(q, o.dig ?? 1)}${o.unit}`;
   interact(svg, bars.length, x, (i) => {
     const d = bars[i];
-    if (!isNum(d.tmax)) return `${d.name}\nSense lectures`;
-    return `${d.name}\nMàx. ${num(d.tmax)}°, mín. ${num(d.tmin)}°${isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
-  }, (k) => nodes.forEach((r, i) => r?.setAttribute('opacity', k === null || k === i ? 1 : 0.45)), pick);
+    if (!has(d)) return `${d.name}\nSense lectures`;
+    return `${d.name}\nMàx. ${v(d[o.hi])}, mín. ${v(d[o.lo])}${o.avg && isNum(d[o.avg]) ? `\nMitjana: ${v(d[o.avg])}` : ''}${o.band && isNum(d.nmax) ? `\nNormal: ${num(d.nmin, 0)}° a ${num(d.nmax, 0)}°` : ''}${o.band && d.count > 1 && isNum(d.amax) ? `\nMitjana dels dies: ${num(d.amin, 0)}° a ${num(d.amax, 0)}°` : ''}${hint(d, pick)}`;
+  }, dim(nodes), pick);
 }
 
-export function rainHistory(svg, bars, pick) {
+/** Columnes des de zero. `back`, si n'hi ha, és una columna més clara al darrere. */
+export function columnHistory(svg, bars, o, pick) {
   clear(svg);
-  const W = svg.clientWidth, H = svg.clientHeight, L = 44, T = 20, b = 26;
-  const vals = bars.map((d) => d.rain).filter(isNum);
-  if (!vals.length || !W) { empty(svg); return; }
-  const max = Math.max(...vals);
-  const ticks = niceTicks(0, Math.max(5, max), 3);
-  const slot = (W - L - 6) / bars.length;
-  const x = (i) => L + slot * (i + 0.5);
-  const y = (v) => T + (1 - v / ticks.at(-1)) * (H - T - b);
-  axis(svg, ticks, y, W, L, 1);
-  const w = Math.max(1.5, Math.min(34, slot > 14 ? slot * 0.7 : slot - 2));
+  const front = bars.map((d) => d[o.key]).filter(isNum), tallKey = o.back ?? o.key;
+  const vals = bars.flatMap((d) => [d[o.key], d[tallKey]]).filter(isNum);
+  if (!front.length || !svg.clientWidth) { empty(svg); return; }
+  const max = Math.max(...bars.map((d) => d[tallKey]).filter(isNum), 0);
+  const ticks = niceTicks(0, Math.max(o.min, ...vals), 3);
+  const { W, L, x, y, w } = frame(svg, bars, ticks, 20, 34);
+  const column = (i, v, opacity) => {
+    const h = Math.max(1.5, y(0) - y(v)), r = Math.min(4, w / 2, h);
+    return el('path', { d: `M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}Z`, fill: o.color, 'fill-opacity': opacity });
+  };
   const nodes = bars.map((d, i) => {
-    if (!(d.rain > 0)) return null;
-    const h = Math.max(1.5, y(0) - y(d.rain)), r = Math.min(4, w / 2, h);
-    const p = el('path', { d: `M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}Z`, fill: 'var(--rain)' });
-    svg.append(p); return p;
+    const g = el('g');
+    if (o.back && d[o.back] > 0) g.append(column(i, d[o.back], 0.35));
+    if (d[o.key] > 0) g.append(column(i, d[o.key], 1));
+    if (!g.childNodes.length) return null;
+    svg.append(g); return g;
   });
   if (max > 0) {
-    const i = bars.findIndex((d) => d.rain === max);
-    svg.append(el('text', { x: Math.max(L + 24, Math.min(W - 28, x(i))), y: y(max) - 6, 'text-anchor': 'middle', style: 'fill:var(--ink);font-weight:600' }, `${num(max)}`));
+    const i = bars.findIndex((d) => d[tallKey] === max);
+    svg.append(el('text', { x: Math.max(L + 24, Math.min(W - 28, x(i))), y: y(max) - 6, 'text-anchor': 'middle', style: 'fill:var(--ink);font-weight:600' }, num(max, o.dig ?? 1)));
   }
+  about(svg, o.name);
+  interact(svg, bars.length, x, (i) => {
+    const d = bars[i];
+    return isNum(d[o.key]) ? `${d.name}\n${o.text(d)}${hint(d, pick)}` : `${d.name}\nSense lectures`;
+  }, dim(nodes), pick);
+}
+
+/** Una columna per barra i una fila per direcció: com més intens, més vent ha vingut d'allà. */
+export function roseHistory(svg, bars, o, pick) {
+  clear(svg);
+  const W = svg.clientWidth, H = svg.clientHeight, L = 44, T = 6, b = 26;
+  if (!bars.some((d) => d.rose) || !W) { empty(svg); return; }
+  const slot = (W - L - 6) / bars.length, row = (H - T - b) / 8;
+  const x = (i) => L + slot * (i + 0.5);
+  for (let r = 0; r < 8; r++) svg.append(el('text', { x: L - 8, y: T + row * (r + 0.5) + 4, 'text-anchor': 'end' }, windPoint(r * 45)), el('line', { x1: L, x2: W, y1: T + row * (r + 1), y2: T + row * (r + 1), class: 'grid' }));
+  const w = Math.max(1.5, slot > 6 ? slot - 2 : slot - 0.5);
+  const nodes = bars.map((d, i) => {
+    if (!d.rose) return null;
+    const g = el('g'), top = Math.max(...d.rose);
+    d.rose.forEach((v, r) => { if (v > 0) g.append(el('rect', { x: x(i) - w / 2, y: T + row * r + 1, width: w, height: row - 2, rx: Math.min(3, w / 2), fill: o.color, 'fill-opacity': Math.max(0.06, (v / top) ** 1.5).toFixed(2) })); });
+    svg.append(g); return g;
+  });
   xLabels(svg, bars, x, H, W);
-  svg.setAttribute('aria-label', 'Pluja acumulada del període. Hi ha una taula més avall.');
-  interact(svg, bars.length, x, (i) => (isNum(bars[i].rain) ? `${bars[i].name}\n${num(bars[i].rain)} mm${hint(bars[i], pick)}` : `${bars[i].name}\nSense lectures`), (k) => nodes.forEach((r, i) => r?.setAttribute('opacity', k === null || k === i ? 1 : 0.45)), pick);
+  about(svg, o.name);
+  interact(svg, bars.length, x, (i) => (bars[i].rose ? `${bars[i].name}\n${o.text(bars[i])}${hint(bars[i], pick)}` : `${bars[i].name}\n${bars[i].count ? 'Sense vent' : 'Sense lectures'}`), dim(nodes), pick);
 }
 
 export function spark(points, key, zero, gap = 45) {
