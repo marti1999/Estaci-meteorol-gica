@@ -99,7 +99,7 @@ Si es perdés o es passés a un altre compte, caldria refer això a mà:
 - Secrets del Worker: `DEVICE_KEY` (la placa) i `VIEW_PASSWORD` (la web).
 - Base de dades D1 `estacio`. Es crea sola, i les taules també.
 
-**Placa** (M5Stack NanoC6 amb sensor ENV III): el wifi i la mateixa `DEVICE_KEY` es desen a la seva memòria amb `python interior/placa/eina.py configura`, amb la placa connectada per USB. El programa no porta cap secret. A la memòria no hi van xifrats: cal esborrar-la abans de regalar la placa.
+**Placa** (M5Stack NanoC6 amb sensor ENV III): el wifi i la mateixa `DEVICE_KEY` es desen a la seva memòria amb `python interior/placa/eina.py configura`, amb la placa connectada per USB. El programa no porta cap secret. A la memòria no hi van xifrats: cal esborrar-la abans de regalar la placa. Com funciona, la llum i què passa si falla alguna cosa: [interior/placa/README.md](interior/placa/README.md), que cal mantenir al dia si canvia el programa.
 
 Els valors dels secrets no es poden tornar a llegir ni a GitHub ni a Cloudflare. Si es perden, se'n posen de nous.
 

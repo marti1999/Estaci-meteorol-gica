@@ -31,7 +31,7 @@ Mentre és oberta, s'hi pot escriure `ESTAT` (com va tot), `TALLA` (talla el wif
 
 Per canviar de wifi o de clau, repeteix el pas 2. Gravar una versió nova amb `pio run -t upload` conserva la configuració; gravar-hi `firmware.factory.bin` a la posició 0x0 l'esborra.
 
-Llum blava: apagada, tot bé; parpelleig lent, no hi ha wifi; dos flaixos i una pausa, hi ha wifi però fa més de 15 minuts que Cloudflare no accepta cap lectura; ràpid, el sensor no respon.
+Què vol dir la llum, què passa si falla el wifi i tot el que fa la placa: [com funciona la placa](placa/README.md).
 
 Sense internet, la placa guarda fins a 7 dies de lectures, cadascuna amb la seva hora, i les envia quan torna. Si s'engega sense internet, no sap l'hora fins que hi ha connexió: mentrestant les guarda a la memòria (unes 16 hores), i es perden si es desendolla.
 
