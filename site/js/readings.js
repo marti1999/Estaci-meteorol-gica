@@ -94,7 +94,7 @@ export function mergeLive(data, live, nowMs) {
   const a = assemble(points, current, today, tz);
   return {
     ...data, points: a.points, current: a.current ?? data.current, liveAt: nowMs,
-    daily: [...data.daily.filter((d) => d.d < yesterday || !a.daily.length), ...a.daily.filter((d) => d.d === yesterday)],
+    daily: [...data.daily.filter((d) => d.d < yesterday || !a.daily.length), ...a.daily.filter((d) => d.d === yesterday).map((d) => ({ ...d, sky: data.daily.find((x) => x.d === d.d)?.sky ?? null }))],
     corrections: [...a.corrections, ...(data.corrections ?? []).filter((e) => e.d < yesterday || (e.d === yesterday && !y.length))],
   };
 }

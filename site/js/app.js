@@ -301,8 +301,8 @@ const INFO = {
   wind: T`El vent mitjà és la velocitat de tota l’estona, també quan no en feia. La ratxa és el cop de vent més fort, que dura pocs segons.\n\nCada un té la seva escala: un punt i una barra a la mateixa alçada no volen dir la mateixa velocitat.`,
   dir: T`És la direcció d’on ve el vent, no cap on va. Cada columna reparteix el vent d’aquella estona entre les vuit direccions.`,
   press: T`És el pes de l’aire que tenim a sobre, ajustat al nivell del mar. Alta i estable sol voler dir bon temps. Si baixa de pressa, sol venir vent o pluja.`,
-  solar: T`La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.`,
-  kwh: T`És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar.`,
+  solar: T`La radiació és la força amb què arriba el sol. Un migdia serè d’estiu volta els 1.000 W/m².\n\nL’índex UV diu com de fàcilment es crema la pell. A partir de 3 convé protegir-se.\n\nAmb el sensor a l’ombra surten valors més baixos que a ple sol.`,
+  kwh: T`És tota l’energia del sol que ha arribat a cada metre quadrat. Serveix per fer-se una idea del que rebria una placa solar. Les estones que el sensor és a l’ombra en compta menys.`,
 };
 /** Botó amb l'explicació d'una mesura: s'obre passant-hi el ratolí, tocant-lo o amb el teclat. */
 function infoButton(key, name) {

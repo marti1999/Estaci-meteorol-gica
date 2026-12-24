@@ -84,6 +84,15 @@ La consola calcula la pressió relativa sumant una diferència fixa a l'absoluta
 - A l'estiu queden fins a 1 hPa per sobre dels models, perquè la consola no té en compte la temperatura de l'aire. És normal i passarà igual amb les lectures noves.
 - **Si es torna a tocar la pressió relativa a la consola**, cal afegir una línia a `PRESSURE` i revisar els valors de les altres.
 
+## Sol i ombra
+
+Al lloc on és ara, el sensor queda a l'ombra a les tardes, i poc sol no vol dir núvols. `site/js/shade.js` ho separa:
+
+- Una franja de 15 minuts només compta si en els últims 20 dies n'hi ha hagut com a mínim 3 amb el sol que tocaria amb el cel serè, també a les franges del costat. `update.mjs` publica les bones a `weather.json` (`lit`, en hora UTC). A la resta, els núvols surten de la previsió, tret que el sensor rebi molt de sol.
+- S'aprèn sol: si l'estació canvia de lloc, no cal tocar res. Una hora que passa a tenir sol es reconeix al cap de 3 dies serens; una que passa a tenir ombra pot tardar fins a unes 3 setmanes.
+- El sensor marca menys del que diu el model amb el sol baix, encara que no hi hagi ombra. `RESPONSE` ho corregeix; ve de les lectures de 2025 i 2026. Si es canvia el sensor, cal revisar-la.
+- Cada dia acabat porta `sky`: la part del sol esperat que va arribar a les franges bones. És el que fa servir el paisatge de «Tria dates». No facis servir `kwh` per saber si va fer sol, perquè inclou les hores d'ombra.
+
 ## Què no és al codi
 
 Si es perdés o es passés a un altre compte, caldria refer això a mà:
@@ -132,7 +141,7 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - La tasca fa commits a `main`: fes `git pull --rebase` abans de pujar res.
 - En publicar, `scripts/stamp.mjs` posa una versió a les adreces del CSS i del JavaScript, perquè el navegador no barregi fitxers nous amb d'altres de desats. Els scripts de `site/js/` s'han d'importar amb `from './nom.js'` o `import('./nom.js')`.
 - El fons de la capçalera és el temps real. Les animacions han de ser només CSS amb `transform` i `opacity`, sense vídeo ni bucles de JavaScript, i s'aturen quan no es veuen. L'única excepció són les ràfegues de vent (`stroke-dashoffset`, a partir de 12 km/h), triades per Martí: tres línies juntes que fan un rínxol, i no ratlles rectes i ràpides. El cel de base surt de l'hora i el temps s'hi afegeix a part, de manera que tot es pot combinar (`site/js/sky.js`). Prova-ho amb `?cel=` i una hora (`dia`, `baix`, `crepuscle`, `nit`) més els temps que vulguis (`nuvols`, `tapat`, `pluja`, `tempesta`, `boira`, `neu`, `vent`): `?cel=nit+pluja+vent`.
-- Al cel, l'estació mana sobre la previsió: la pluja només surt si la mesura, la tempesta si a més la previsió en dona, i la boira si l'aire és molt humit. Els núvols surten del sensor de sol i, quan el sol és baix o és de nit, de la previsió.
+- Al cel, l'estació mana sobre la previsió: la pluja només surt si la mesura, la tempesta si a més la previsió en dona, i la boira si l'aire és molt humit. Els núvols surten del sensor de sol i, quan el sol és baix, és de nit o el sensor té ombra, de la previsió (vegeu «Sol i ombra»).
 - La capçalera té parallax a tot arreu, més suau a l'ordinador (velocitats `--v` a `site/styles.css`). Amb «reduir moviment» activat al sistema (a Windows, «Efectes d'animació» desactivat) no es mou res, i és expressament.
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.

@@ -1,6 +1,7 @@
 // Dates triades: intervals de calendari, agrupacions i conclusions d'un dia o d'un període passat. Funcions pures, sense DOM.
-import { isNum, addDays, daysBetween, summarize, sunPosition, sunTimes, clearSky, moonPhase, moonName } from './meteo.js';
+import { isNum, addDays, daysBetween, summarize, sunPosition, sunTimes, moonPhase, moonName } from './meteo.js';
 import { onDay, num, deg, clock, dayMonth, dayShort, dayFull, dayLong, monthTick, monthYear, plural, capital, duration } from './format.js';
+import { daySky } from './shade.js';
 import { T } from './i18n.js';
 import { feeling } from './insights.js';
 import { toDays, windRose } from './readings.js';
@@ -129,7 +130,7 @@ export function mainWind(rose) {
   return { i, share: rose[i] / rose.reduce((a, b) => a + b, 0) };
 }
 
-export const allDays = (c) => [...c.daily, ...toDays(c.today)];
+export const allDays = (c) => [...c.daily, ...toDays(c.today).map((d) => ({ ...d, sky: daySky(c.today, c.lit, c.st) }))];
 
 export function buildPeriod(c, p, points = [], prevPoints = []) {
   const single = p.from === p.to, all = allDays(c);
@@ -168,10 +169,7 @@ export function sceneContext(q) {
   const times = sunTimes(mid, st.lat, st.lon);
   const part = (f) => times.sunrise + (times.sunset - times.sunrise) * f;
   const now = part(0.6); // prou amunt i a la dreta perquè el sol no tapi el text
-  let clear = 0;
-  for (let t = times.sunrise; t < times.sunset; t += 9e5) clear += clearSky(sunPosition(t, st.lat, st.lon).altitude) / 4000;
-  const n = col(q.rows, 'kwh').length;
-  return { now, times, stale: false, sun: sunPosition(part(0.6), st.lat, st.lon), skyRatio: n && clear ? q.sum.kwh / n / clear : null, cur: { rate: q.rows.length && q.wet.length > q.rows.length / 2 ? 1 : 0 } };
+  return { now, times, stale: false, sun: sunPosition(part(0.6), st.lat, st.lon), skyRatio: mean(col(q.rows, 'sky')), cur: { rate: q.rows.length && q.wet.length > q.rows.length / 2 ? 1 : 0 } };
 }
 
 /** Posició d'un dia entre tots els mesurats. Només es diu si és de les cinc primeres. */

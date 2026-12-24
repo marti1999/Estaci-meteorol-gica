@@ -9,6 +9,7 @@ import { planRefresh, runRefresh } from './refresh.mjs';
 import { addDays, localParts } from '../site/js/meteo.js';
 import { toCurrent, toPoints, assemble } from '../site/js/readings.js';
 import { calibrate } from '../site/js/calibrate.js';
+import { learnSun } from '../site/js/shade.js';
 import { fetchForecast } from '../site/js/forecast.js';
 
 const root = new URL('../', import.meta.url);
@@ -116,6 +117,8 @@ async function main() {
     const { current: cur, all: clean, points: recent, daily, corrections: log } = assemble(calibrate(all), current, today, config.tz);
 
     await publishDays(clean, today);
+    const { lit, sky } = learnSun(clean, today, station);
+    for (const d of daily) d.sky = sky.get(d.d) ?? null;
 
     let normals = await readJson('data/normals.json', null);
     if (!normals) {
@@ -124,7 +127,7 @@ async function main() {
     let forecast = null;
     try { forecast = await fetchForecast(config); } catch (e) { console.warn(`Sense previsió: ${e.message}`); }
 
-    out = { demo: false, generatedAt: now, current: cur, points: recent, daily, normals, forecast, corrections: log, pending };
+    out = { demo: false, generatedAt: now, current: cur, points: recent, daily, lit, normals, forecast, corrections: log, pending };
     await writeJson('data/corrections.json', log.filter((e) => e.d < today));
     const by = {};
     for (const e of log) by[e.k] = (by[e.k] ?? 0) + 1;

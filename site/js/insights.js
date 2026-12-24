@@ -1,9 +1,10 @@
 // Converteix les dades en conclusions. Funcions pures: s'executen igual al navegador i als tests.
 import {
-  isNum, localParts, addDays, daysBetween, sunPosition, sunTimes, clearSky, 
+  isNum, localParts, addDays, daysBetween, sunPosition, sunTimes,
   absHumidity, soundSpeed, boilingPoint, windName, windForce, summarize, nearest, moonPhase, moonName,
 } from './meteo.js';
 import { onDay, onWeekday, until, num, deg, clock, dayMonth, dayFull, ofMonth, plural, capital, duration } from './format.js';
+import { LOW_SUN, expectedSun, slotOf } from './shade.js';
 import { T, lang } from './i18n.js';
 
 const WET = 1; // mm: a partir d'aquí un dia compta com a dia de pluja
@@ -19,11 +20,14 @@ export function buildContext(data, nowMs) {
   const ageMin = isNum(cur.epoch) ? (nowMs - cur.epoch * 1000) / 6e4 : Infinity;
   const daily = data.daily.filter((d) => d.d < date);
   const sun = sunPosition(nowMs, st.lat, st.lon);
-  // Cel estimat amb el sensor de sol. Amb el sol baix, una ombra enganya massa: no es diu res.
-  const ratio = sun.altitude > 15 && isNum(cur.solar) ? cur.solar / clearSky(sun.altitude) : null;
+  // Cel estimat amb el sensor de sol. Amb el sol baix o a les hores que el sensor té ombra, poc sol no vol dir núvols: no es diu res.
+  const at = isNum(cur.epoch) ? cur.epoch * 1000 : nowMs, high = sunPosition(at, st.lat, st.lon).altitude;
+  const part = high > LOW_SUN && isNum(cur.solar) ? cur.solar / expectedSun(high) : null;
+  const lit = !data.lit || data.lit.includes(slotOf(at));
+  const ratio = isNum(part) && (lit || part > 0.85) ? part : null;
   return {
     st, now: nowMs, date, minute, today, yesterday, cur, daily, ageMin, stale: ageMin > STALE_MIN,
-    sum: summarize(today), ySum: summarize(yesterday), sun, skyRatio: ratio,
+    sum: summarize(today), ySum: summarize(yesterday), sun, skyRatio: ratio, lit: data.lit, dim: isNum(part) && !lit && part < 0.6,
     times: sunTimes(date, st.lat, st.lon), normals: data.normals, forecast: data.forecast,
   };
 }
@@ -188,7 +192,7 @@ export function insights(c) {
   // Sol
   if (isNum(c.skyRatio)) {
     if (c.skyRatio > 0.75) add(34, 'good', 'sun', T`Cel força net`, T`El sensor rep un ${num(Math.min(100, c.skyRatio * 100), 0)}% del sol que tocaria amb el cel ben serè.`);
-    else if (c.skyRatio < 0.3) add(34, 'info', 'cloud', T`Poc sol ara mateix`, T`Només arriba un ${num(c.skyRatio * 100, 0)}% del sol d’un cel serè: núvols gruixuts, o ombra sobre el sensor.`);
+    else if (c.skyRatio < 0.3) add(34, 'info', 'cloud', T`Poc sol ara mateix`, T`Només arriba un ${num(c.skyRatio * 100, 0)}% del sol d’un cel serè: hi ha núvols gruixuts.`);
   }
   if (!c.stale && cur.uv >= 6) add(78, 'warn', 'sun', T`Índex UV ${num(cur.uv, 0)}: posa’t crema`, T`La pell es pot cremar en menys de mitja hora. Millor buscar ombra.`);
 
@@ -316,6 +320,13 @@ export function curiosities(c) {
   return out;
 }
 
+/** El sensor té poc sol en una hora que li sol tocar l'ombra, i la previsió no hi veu núvols. */
+function inShade(c) {
+  if (!c.dim || c.stale) return false;
+  const near = (c.forecast?.hourly ?? []).find((h) => h.d === c.date && Math.abs(h.m - c.minute) <= 30);
+  return isNum(near?.cloud) && near.cloud <= 35;
+}
+
 /** Etiqueta curta per a cada mesura. */
 export function verdicts(c) {
   const { cur } = c;
@@ -326,7 +337,7 @@ export function verdicts(c) {
     wind: isNum(cur.wind) ? capital(windForce(cur.wind)) + (cur.wind >= 2 && isNum(cur.dir) ? `, ${windName(cur.dir)}` : '') : T`Sense lectura`,
     rain: !isNum(cur.rain) ? T`Sense lectura` : cur.rate > 0 ? T`Plou a ${num(cur.rate)} mm/h` : cur.rain > 0 ? T`Avui ha plogut` : T`Avui no ha plogut`,
     press: pt === null ? pick(cur.press, [[1009, T`Baixa`], [1018, T`Normal`], [Infinity, T`Alta`]]) : Math.abs(pt) < 1 ? T`Estable` : pt > 0 ? T`Puja ${num(pt)} hPa en 3 h` : T`Baixa ${num(-pt)} hPa en 3 h`,
-    uv: pick(cur.uv, [[3, T`Baix, sense risc`], [6, T`Moderat`], [8, T`Alt`], [11, T`Molt alt`], [Infinity, T`Extrem`]]),
+    uv: inShade(c) ? T`Sensor a l’ombra` : pick(cur.uv, [[3, T`Baix, sense risc`], [6, T`Moderat`], [8, T`Alt`], [11, T`Molt alt`], [Infinity, T`Extrem`]]),
     dew: pick(cur.dew, [[0, T`Ambient molt sec`], [10, T`Ambient sec`], [16, T`Agradable`], [20, T`Una mica xafogós`], [Infinity, T`Xafogor`]]),
   };
 }
