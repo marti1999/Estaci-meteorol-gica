@@ -3,5 +3,5 @@ node_modules/
 site/data/
 .dev.vars
 .wrangler/
-interior/placa/src/secrets.h
+interior/placa/monitor.log
 .pio/

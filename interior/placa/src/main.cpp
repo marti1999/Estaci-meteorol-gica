@@ -4,12 +4,14 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <NetworkClientSecure.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <Wire.h>
 #include <esp_task_wdt.h>
 #include <vector>
-#include "secrets.h"
 
+// No és cap secret: sense la clau no s'hi pot enviar ni llegir res.
+constexpr char API_URL[] = "https://estaci-meteorol-gica.withered-scene-5508.workers.dev/v1/readings";
 constexpr uint32_t MEASURE_EVERY = 60, SEND_EVERY = 300;  // segons
 constexpr uint32_t OFFLINE_RESTART = 3600;                // sense enviar res durant 1 h: reinicia
 constexpr size_t RAM_MAX = 1000;                          // més de 16 h, si encara no sap l'hora
@@ -28,7 +30,13 @@ static_assert(sizeof(Reading) == 8);
 
 std::vector<Reading> ram;
 uint32_t nextMeasure = 0, nextSend = 20, lastOk = 0;
-bool sensorOk = false;
+bool sensorOk = false, cutOff = false;
+
+// El wifi i la clau es guarden a la memòria de la placa (NVS), no al programa. S'hi escriuen amb eina.py.
+struct {
+  String ssid, pass, key;
+  bool complete() const { return ssid.length() && key.length(); }
+} settings;
 
 uint32_t uptime() { return esp_timer_get_time() / 1000000; }
 bool timeKnown() { return time(nullptr) > VALID_TIME; }
@@ -130,10 +138,11 @@ bool post(const Reading *r, size_t count) {
   http.setTimeout(15000);
   if (!http.begin(client, API_URL)) return false;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("Authorization", "Bearer " DEVICE_KEY);
+  http.addHeader("Authorization", "Bearer " + settings.key);
   int code = http.POST(body);
   http.end();
-  Serial.printf("Enviades %u lectures: %d%s\n", (unsigned)count, code, code == 401 ? " (la clau no coincideix)" : "");
+  const char *meaning = code == 200 ? "correcte" : code == 401 ? "la clau no coincideix amb la de Cloudflare" : code < 0 ? "no s'hi ha pogut connectar" : "el servei ho ha rebutjat";
+  Serial.printf("Enviades %u lectures: %d, %s\n", (unsigned)count, code, meaning);
   return code == 200;
 }
 
@@ -143,7 +152,7 @@ void send() {
   std::vector<Reading> now = ram;
   for (Reading &r : now) r.t += boot;
 
-  bool online = WiFi.status() == WL_CONNECTED;
+  bool online = settings.complete() && WiFi.status() == WL_CONNECTED;
   if (online && queued() == 0) {
     bool ok = true;
     for (size_t i = 0; ok && i < now.size(); i += BATCH) {
@@ -174,14 +183,94 @@ void send() {
   }
 }
 
+void connectWifi() {
+  if (!settings.complete()) {
+    Serial.println("Falta configurar el wifi i la clau: executa eina.py configura");
+    return;
+  }
+  Serial.println("Connectant al wifi...");
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(settings.ssid.c_str(), settings.pass.c_str());
+}
+
+void onWifi(arduino_event_id_t event, arduino_event_info_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+    Serial.printf("Wifi connectat, senyal %d dBm\n", WiFi.RSSI());
+  } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    uint8_t why = info.wifi_sta_disconnected.reason;
+    const char *text = why == WIFI_REASON_NO_AP_FOUND ? "no troba la xarxa (ha de ser de 2,4 GHz)"
+                       : why == WIFI_REASON_AUTH_FAIL || why == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || why == WIFI_REASON_HANDSHAKE_TIMEOUT ? "la contrasenya del wifi no sembla correcta"
+                       : "connexio perduda";
+    Serial.printf("Wifi: %s (motiu %u)\n", text, why);
+  }
+}
+
+void printStatus() {
+  Serial.printf("ESTAT: configurada %s, wifi %s, hora %s, a la RAM %u, a la flash %u, ultim enviament fa %lu s\n", settings.complete() ? "si" : "no",
+                WiFi.status() == WL_CONNECTED ? "connectat" : "desconnectat", timeKnown() ? "correcta" : "desconeguda", (unsigned)ram.size(), (unsigned)queued(),
+                lastOk ? (unsigned long)(uptime() - lastOk) : 0UL);
+}
+
+/** Ordres que arriben pel cable USB. Els secrets no es tornen a escriure mai. */
+void command(const String &line) {
+  if (line.startsWith("CONFIG\t")) {  // CONFIG, wifi, contrasenya i clau, separats per tabuladors
+    int a = line.indexOf('\t', 7), b = a < 0 ? -1 : line.indexOf('\t', a + 1);
+    if (b < 0) return (void)Serial.println("CONFIG incorrecta");
+    settings.ssid = line.substring(7, a);
+    settings.pass = line.substring(a + 1, b);
+    settings.key = line.substring(b + 1);
+    Preferences store;
+    bool ok = store.begin("estacio") && store.putString("ssid", settings.ssid) && store.putString("key", settings.key);
+    store.putString("pass", settings.pass);  // una xarxa oberta no en té
+    store.end();
+    Serial.println(ok ? "CONFIG desada" : "CONFIG: no s'ha pogut desar");
+    WiFi.disconnect();
+    delay(200);
+    connectWifi();
+    nextSend = uptime() + 10;
+  } else if (line == "ESTAT") {
+    printStatus();
+  } else if (line == "TALLA") {  // per provar què passa sense internet
+    cutOff = true;
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect();
+    Serial.println("Wifi tallat a proposit. Escriu TORNA per recuperar-lo.");
+  } else if (line == "TORNA") {
+    cutOff = false;
+    connectWifi();
+    nextSend = uptime() + 10;
+  }
+}
+
+void readCommands() {
+  static String line;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') {
+      command(line);
+      line = "";
+    } else if (c != '\r' && line.length() < 400) {
+      line += c;
+    }
+  }
+}
+
 void setup() {
+  Serial.setRxBufferSize(512);
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
   Wire.begin(PIN_SDA, PIN_SCL);
   if (!LittleFS.begin(true)) Serial.println("La flash no respon");
   WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.onEvent(onWifi);
+  Preferences store;
+  if (store.begin("estacio", true)) {
+    settings.ssid = store.getString("ssid");
+    settings.pass = store.getString("pass");
+    settings.key = store.getString("key");
+    store.end();
+  }
+  connectWifi();
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
   esp_task_wdt_config_t wdt = {.timeout_ms = 90000, .idle_core_mask = 0, .trigger_panic = true};
   if (esp_task_wdt_reconfigure(&wdt) != ESP_OK) esp_task_wdt_init(&wdt);
@@ -190,17 +279,19 @@ void setup() {
 
 void loop() {
   esp_task_wdt_reset();
+  readCommands();
   uint32_t now = uptime();
   if (now >= nextMeasure) {
     nextMeasure = now + MEASURE_EVERY;
     measure();
   }
   if (now >= nextSend) {
-    nextSend = now + SEND_EVERY;
+    // En engegar, l'hora triga uns segons a arribar per internet.
+    nextSend = now + (timeKnown() ? SEND_EVERY : 5);
     send();
   }
   // Reiniciar arregla un wifi encallat. El rellotge continua, i el que hi ha pendent ja és a la flash.
-  if (now - lastOk > OFFLINE_RESTART && timeKnown() && ram.empty()) ESP.restart();
+  if (!cutOff && now - lastOk > OFFLINE_RESTART && timeKnown() && ram.empty()) ESP.restart();
   // Llum: apagat, tot bé; parpelleig lent, sense connexió; ràpid, el sensor no respon.
   uint32_t blink = !sensorOk ? 200 : (WiFi.status() != WL_CONNECTED || (lastOk == 0 && now > 60)) ? 1000 : 0;
   digitalWrite(PIN_LED, blink && (millis() / blink) % 2);
