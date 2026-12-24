@@ -27,11 +27,11 @@ El programa no porta cap secret: el wifi i la clau es desen a la memòria de la 
 2. Executa `python eina.py configura` (cal `pip install pyserial`) i escriu el nom i la contrasenya del wifi, que ha de ser de 2,4 GHz, i la `DEVICE_KEY`.
 3. La mateixa finestra ensenya què fa la placa. Per tornar-ho a mirar un altre dia, `python eina.py` o, a Windows, doble clic a `veure-placa.bat`. Cal tancar-la abans de gravar res a la placa.
 
-Mentre és oberta, s'hi pot escriure `ESTAT` (com va tot), `TALLA` (talla el wifi, per provar què passa sense internet) i `TORNA`.
+Mentre és oberta, s'hi pot escriure `ESTAT` (com va tot), `TALLA` (talla el wifi, per provar què passa sense internet), `FALLA` (com si el servei rebutgés les lectures) i `TORNA`.
 
 Per canviar de wifi o de clau, repeteix el pas 2. Gravar una versió nova amb `pio run -t upload` conserva la configuració; gravar-hi `firmware.factory.bin` a la posició 0x0 l'esborra.
 
-Llum blava: apagada, tot bé; parpelleig lent, no pot enviar; ràpid, el sensor no respon.
+Llum blava: apagada, tot bé; parpelleig lent, no hi ha wifi; dos flaixos i una pausa, hi ha wifi però fa més de 15 minuts que Cloudflare no accepta cap lectura; ràpid, el sensor no respon.
 
 Sense internet, la placa guarda fins a 7 dies de lectures, cadascuna amb la seva hora, i les envia quan torna. Si s'engega sense internet, no sap l'hora fins que hi ha connexió: mentrestant les guarda a la memòria (unes 16 hores), i es perden si es desendolla.
 

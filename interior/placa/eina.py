@@ -50,7 +50,7 @@ def ask_config():
 
 
 def forward_commands(state):
-    """Passa a la placa el que s'escriu a la finestra: ESTAT, TALLA o TORNA."""
+    """Passa a la placa el que s'escriu a la finestra: ESTAT, TALLA, FALLA o TORNA."""
     for line in sys.stdin:
         port = state.get("port")
         if port and line.strip():
@@ -81,7 +81,7 @@ def main():
     config = ask_config() if sys.argv[1:] == ["configura"] else None
     state = {}
     threading.Thread(target=forward_commands, args=(state,), daemon=True).start()
-    print("\nMonitor de la placa. Pots escriure ESTAT, TALLA (talla el wifi, per provar) o TORNA. Ctrl+C per sortir.\n")
+    print("\nMonitor de la placa. Pots escriure ESTAT, TALLA o FALLA (per provar errors) o TORNA. Ctrl+C per sortir.\n")
     with open(LOG, "a", encoding="utf-8") as log:
         while True:
             try:

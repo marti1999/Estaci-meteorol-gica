@@ -14,6 +14,7 @@
 constexpr char API_URL[] = "https://estaci-meteorol-gica.withered-scene-5508.workers.dev/v1/readings";
 constexpr uint32_t MEASURE_EVERY = 60, SEND_EVERY = 300;  // segons
 constexpr uint32_t OFFLINE_RESTART = 3600;                // sense enviar res durant 1 h: reinicia
+constexpr uint32_t LATE = 900;                            // 15 min sense cap enviament acceptat: avisa amb la llum
 constexpr size_t RAM_MAX = 1000;                          // més de 16 h, si encara no sap l'hora
 constexpr size_t FLASH_MAX = 7 * 1440;                    // 7 dies
 constexpr size_t BATCH = 240;
@@ -30,7 +31,7 @@ static_assert(sizeof(Reading) == 8);
 
 std::vector<Reading> ram;
 uint32_t nextMeasure = 0, nextSend = 20, lastOk = 0;
-bool sensorOk = false, cutOff = false;
+bool sensorOk = false, cutOff = false, reject = false;
 
 // El wifi i la clau es guarden a la memòria de la placa (NVS), no al programa. S'hi escriuen amb eina.py.
 struct {
@@ -39,6 +40,8 @@ struct {
 } settings;
 
 uint32_t uptime() { return esp_timer_get_time() / 1000000; }
+/** El servei no accepta lectures, encara que el wifi vagi bé. En engegar n'hi ha prou amb un minut. */
+bool late() { return uptime() - lastOk > (lastOk ? LATE : 60); }
 bool timeKnown() { return time(nullptr) > VALID_TIME; }
 
 uint8_t crc8(const uint8_t *p) {
@@ -122,6 +125,7 @@ void flushToFlash() {
 }
 
 bool post(const Reading *r, size_t count) {
+  if (reject) return (void)Serial.printf("Enviament de %u lectures rebutjat a proposit\n", (unsigned)count), false;
   String body = "{\"sensor\":\"interior\",\"readings\":[";
   body.reserve(40 + count * 28);
   char item[40];
@@ -205,10 +209,24 @@ void onWifi(arduino_event_id_t event, arduino_event_info_t info) {
   }
 }
 
+/**
+ * Llum blava, de més greu a menys: ràpida, el sensor no respon; lenta, no hi ha wifi;
+ * dos flaixos i una pausa, hi ha wifi però el servei no accepta les lectures; apagada, tot bé.
+ */
+bool light() {
+  uint32_t ms = millis();
+  if (!sensorOk) return (ms / 200) % 2;
+  if (WiFi.status() != WL_CONNECTED) return (ms / 1000) % 2;
+  if (!late()) return false;
+  ms %= 2500;
+  return ms < 150 || (ms >= 350 && ms < 500);
+}
+
 void printStatus() {
-  Serial.printf("ESTAT: configurada %s, wifi %s, hora %s, a la RAM %u, a la flash %u, ultim enviament fa %lu s\n", settings.complete() ? "si" : "no",
+  Serial.printf("ESTAT: configurada %s, wifi %s, hora %s, a la RAM %u, a la flash %u, ultim enviament fa %lu s, llum %s\n", settings.complete() ? "si" : "no",
                 WiFi.status() == WL_CONNECTED ? "connectat" : "desconnectat", timeKnown() ? "correcta" : "desconeguda", (unsigned)ram.size(), (unsigned)queued(),
-                lastOk ? (unsigned long)(uptime() - lastOk) : 0UL);
+                lastOk ? (unsigned long)(uptime() - lastOk) : 0UL,
+                !sensorOk ? "rapida (sensor)" : WiFi.status() != WL_CONNECTED ? "lenta (sense wifi)" : late() ? "dos flaixos (no accepten els enviaments)" : "apagada (tot be)");
 }
 
 /** Ordres que arriben pel cable USB. Els secrets no es tornen a escriure mai. */
@@ -235,8 +253,11 @@ void command(const String &line) {
     WiFi.setAutoReconnect(false);
     WiFi.disconnect();
     Serial.println("Wifi tallat a proposit. Escriu TORNA per recuperar-lo.");
+  } else if (line == "FALLA") {  // per provar què passa si Cloudflare no accepta les lectures
+    reject = true;
+    Serial.println("Enviaments rebutjats a proposit. Escriu TORNA per recuperar-los.");
   } else if (line == "TORNA") {
-    cutOff = false;
+    cutOff = reject = false;
     connectWifi();
     nextSend = uptime() + 10;
   }
@@ -292,9 +313,7 @@ void loop() {
   }
   // Reiniciar arregla un wifi encallat. El rellotge continua, i el que hi ha pendent ja és a la flash.
   // Cal l'hora d'ara: enviar triga, i lastOk pot ser posterior a now. La resta no pot ser negativa i donaria un número enorme.
-  if (!cutOff && uptime() - lastOk > OFFLINE_RESTART && timeKnown() && ram.empty()) ESP.restart();
-  // Llum: apagat, tot bé; parpelleig lent, sense connexió; ràpid, el sensor no respon.
-  uint32_t blink = !sensorOk ? 200 : (WiFi.status() != WL_CONNECTED || (lastOk == 0 && now > 60)) ? 1000 : 0;
-  digitalWrite(PIN_LED, blink && (millis() / blink) % 2);
+  if (!cutOff && !reject && uptime() - lastOk > OFFLINE_RESTART && timeKnown() && ram.empty()) ESP.restart();
+  digitalWrite(PIN_LED, light());
   delay(50);
 }
