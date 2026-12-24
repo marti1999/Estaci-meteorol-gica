@@ -25,7 +25,7 @@ El programa no porta cap secret: el wifi i la clau es desen a la memòria de la 
 
 1. Connecta la placa per USB i, dins de `placa/`, executa `pio run -t upload`. Si no la troba, desendolla-la, mantén premut el botó mentre la tornes a connectar i repeteix-ho.
 2. Executa `python eina.py configura` (cal `pip install pyserial`) i escriu el nom i la contrasenya del wifi, que ha de ser de 2,4 GHz, i la `DEVICE_KEY`.
-3. La mateixa finestra ensenya què fa la placa. Per tornar-ho a mirar un altre dia, `python eina.py`.
+3. La mateixa finestra ensenya què fa la placa. Per tornar-ho a mirar un altre dia, `python eina.py` o, a Windows, doble clic a `veure-placa.bat`. Cal tancar-la abans de gravar res a la placa.
 
 Mentre és oberta, s'hi pot escriure `ESTAT` (com va tot), `TALLA` (talla el wifi, per provar què passa sense internet) i `TORNA`.
 
