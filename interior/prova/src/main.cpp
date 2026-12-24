@@ -9,6 +9,8 @@ constexpr float ELEVATION = 180;  // metres; per comparar amb l'estacio de fora,
 
 Qmp6988 press;
 bool pressReady = false;
+uint8_t cal[25];
+uint32_t rawPress = 0, rawTemp = 0;
 
 const char *nameOf(uint8_t address) {
   switch (address) {
@@ -18,6 +20,8 @@ const char *nameOf(uint8_t address) {
     default: return "desconegut";
   }
 }
+
+bool calSame = false;
 
 // I2C és com un carrer amb números: es truca a totes les portes i s'apunta qui respon.
 void scan() {
@@ -75,7 +79,7 @@ bool readRegs(uint8_t reg, uint8_t *out, uint8_t count) {
 
 // Engega el sensor de pressió: comprova qui és, llegeix la calibració i el posa a mesurar sense parar.
 bool startPressure() {
-  uint8_t id = 0, cal[25];
+  uint8_t id = 0;
   if (!readRegs(0xD1, &id, 1)) return false;
   Serial.printf("Sensor de pressio: identificador 0x%02X (%s)\n", id, id == 0x5C ? "correcte" : "inesperat");
   if (id != 0x5C) return false;
@@ -83,9 +87,12 @@ bool startPressure() {
   delay(20);
   writeReg(0xE0, 0x00);
   delay(20);
+  // Es llegeix dues vegades: si no surt igual, la calibració no és de fiar.
+  uint8_t again[25];
   for (uint8_t i = 0; i < sizeof cal; i++) {
-    if (!readRegs(0xA0 + i, &cal[i], 1)) return false;
+    if (!readRegs(0xA0 + i, &cal[i], 1) || !readRegs(0xA0 + i, &again[i], 1)) return false;
   }
+  calSame = memcmp(cal, again, sizeof cal) == 0;
   press.calibrate(cal);
   bool ok = writeReg(0xF1, 0x02) && writeReg(0xF4, (1 << 5) | (4 << 2) | 3);  // filtre suau, 8 mesures per lectura, continu
   delay(500);
@@ -96,7 +103,9 @@ bool startPressure() {
 float readPressure() {
   uint8_t b[6];
   if (!pressReady || !readRegs(0xF7, b, 6)) return NAN;
-  float hpa = press.pascals(((uint32_t)b[0] << 16) | (b[1] << 8) | b[2], ((uint32_t)b[3] << 16) | (b[4] << 8) | b[5]) / 100;
+  rawPress = ((uint32_t)b[0] << 16) | (b[1] << 8) | b[2];
+  rawTemp = ((uint32_t)b[3] << 16) | (b[4] << 8) | b[5];
+  float hpa = press.pascals(rawPress, rawTemp) / 100;
   return hpa > 300 && hpa < 1100 ? hpa : NAN;
 }
 
@@ -113,6 +122,13 @@ void loop() {
     Serial.printf("\n--- %s, %d MHz, flash %lu MB, xip a %.0f C ---\n", ESP.getChipModel(), (int)getCpuFrequencyMhz(), (unsigned long)(ESP.getFlashChipSize() >> 20), temperatureRead());
     scan();
     if (!pressReady) pressReady = startPressure();
+    if (pressReady) {
+      Serial.printf("Calibracio (%s):", calSame ? "dues lectures iguals" : "DUES LECTURES DIFERENTS");
+      for (uint8_t x : cal) Serial.printf(" %02X", x);
+      uint8_t mode = 0;
+      readRegs(0xF4, &mode, 1);
+      Serial.printf("\nMode 0x%02X  en brut: pressio %lu, temperatura %lu\n", mode, (unsigned long)rawPress, (unsigned long)rawTemp);
+    }
   }
   n++;
   float temp = NAN, hum = NAN;
@@ -128,7 +144,7 @@ void loop() {
   } else {
     if (isnan(first) && n > 3) first = hpa;
     float sea = hpa * pow(1 - 0.0065f * ELEVATION / 288.15f, -5.255f);
-    Serial.printf("  pressio %.2f hPa (a nivell del mar %.1f)", hpa, sea);
+    Serial.printf("  pressio %.2f hPa (a nivell del mar %.1f, xip a %.1f C)", hpa, sea, press.celsius(rawTemp));
     // Prop de terra, cada metre que puges treu uns 0,12 hPa.
     if (!isnan(first)) Serial.printf("  alcada %+.1f m", (first - hpa) / 0.12f);
   }

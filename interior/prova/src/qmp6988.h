@@ -25,6 +25,12 @@ struct Qmp6988 {
     a2 = coef(22, -1.9e-11, 1.2e-10);
   }
 
+  /** Temperatura del mateix sensor de pressió, en graus. Si és absurda, la calibració s'ha llegit malament. */
+  double celsius(uint32_t rawTemp) const {
+    double dt = (double)rawTemp - 8388608;
+    return (a0 + a1 * dt + a2 * dt * dt) / 256;
+  }
+
   /** De les dues mesures en brut a pascals. La temperatura hi compta perquè dilata el sensor. */
   double pascals(uint32_t rawPress, uint32_t rawTemp) const {
     double dp = (double)rawPress - 8388608, dt = (double)rawTemp - 8388608;
