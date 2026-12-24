@@ -190,7 +190,7 @@ main,.foot{position:relative;z-index:1;background:var(--bg)}
 @media(prefers-reduced-motion:no-preference){
  .hero{position:sticky;top:0;z-index:0;--s:0}.hero.gone{visibility:hidden}
  .lay{will-change:transform;transform:translate(calc(var(--s)*var(--h,0)*1px),calc(var(--s)*var(--v)*-1px))}
- .astre{--v:.24}.lluny{--v:.36}.mig{--v:.46}.prop{--v:.57}.camp{--v:.68}.nuvol{--v:.27;--h:-.07}.nuvol.lent{--v:.31;--h:.05}
+ .astre{--v:.1}.lluny{--v:.2}.mig{--v:.36}.prop{--v:.54}.camp{--v:.7}.nuvol{--v:.27;--h:-.07}.nuvol.lent{--v:.31;--h:.05}
  .hero-in{transform:translateY(calc(var(--s)*-.6px));opacity:calc(1 - var(--s)/480)}
 }
 @media(max-width:700px) and (prefers-reduced-motion:no-preference){
