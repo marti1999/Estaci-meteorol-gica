@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - name: Comprova si Pages està activat
         id: pages
@@ -71,6 +71,14 @@ jobs:
           path: site
       - id: deploy
         if: steps.pages.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      # De vegades GitHub encara no troba el paquet que s'acaba de pujar: es torna a provar.
+      - name: Espera abans de tornar-ho a provar
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - id: retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
   rellotge:
