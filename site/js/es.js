@@ -580,6 +580,7 @@ export default {
   'Rosada': 'Rocío',
   'Direcció': 'Dirección',
   'Lectures corregides': 'Lecturas corregidas',
+  'Fins al 24 de desembre de 2026, la consola de l’estació no tenia ben ajustada la pressió. A les lectures d’abans s’hi ha aplicat una correcció fixa per a cada període.': 'Hasta el 24 de diciembre de 2026, la consola de la estación no tenía bien ajustada la presión. A las lecturas anteriores se les ha aplicado una corrección fija para cada periodo.',
   'Veure què s’ha corregit': 'Ver qué se ha corregido',
   'Quan': 'Cuándo',
   'Rebut': 'Recibido',

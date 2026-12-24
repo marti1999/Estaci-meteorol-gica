@@ -1,6 +1,7 @@
 // De les respostes de Weather Underground a les dades de la web. Ho fan servir GitHub Actions i el navegador.
 import { isNum, summarize, localParts, addDays } from './meteo.js';
 import { cleanPoints } from './clean.js';
+import { calibrate } from './calibrate.js';
 
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const day = (o) => o.obsTimeLocal.slice(0, 10);
@@ -61,14 +62,14 @@ export function fromCsv(d, text) {
   return rows.map((r) => ({ d, ...Object.fromEntries(head.map((c, i) => [c, r[i] === '' || r[i] === undefined ? null : Number(r[i])])) }));
 }
 
-/** Corregeix les lectures i en treu els punts, els resums diaris i la lectura actual. */
+/** Corregeix les lectures (`points`, ja calibrades; `current`, original) i en treu els punts, els resums diaris i la lectura actual. */
 export function assemble(points, current, today, tz) {
   const all = [...points];
   // La lectura instantània passa el mateix filtre que la resta.
   const live = current && isNum(current.epoch);
   if (live) {
     const at = localParts(current.epoch * 1000, tz);
-    all.push({ ...current, d: at.date, m: at.minute, thi: current.temp, tlo: current.temp });
+    all.push(...calibrate([{ ...current, d: at.date, m: at.minute, thi: current.temp, tlo: current.temp }]));
   }
   const { points: clean, log } = cleanPoints(all);
   let cur = null;
@@ -84,7 +85,8 @@ export function assemble(points, current, today, tz) {
 export function mergeLive(data, live, nowMs) {
   const { tz } = data.station;
   const today = localParts(nowMs, tz).date, yesterday = addDays(today, -1);
-  const only = (list, d) => toPoints(list ?? []).filter((p) => p.d === d);
+  // Les de data.points ja estan calibrades: només s'ajusten les que arriben ara.
+  const only = (list, d) => calibrate(toPoints(list ?? []).filter((p) => p.d === d));
   const y = only(live.yesterday, yesterday);
   const points = [...(y.length ? y : data.points.filter((p) => p.d === yesterday)), ...only(live.today, today)];
   const current = toCurrent(live.current?.[0]);

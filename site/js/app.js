@@ -6,6 +6,7 @@ import * as P from './period.js';
 import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
 import { drawScene, previewSky } from './scene.js';
 import { mergeLive, fromCsv } from './readings.js';
+import { PRESSURE } from './calibrate.js';
 import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
 import * as In from './indoor.js';
@@ -413,7 +414,9 @@ function fixLinks(d) {
 function corrections() {
   const list = (data.corrections ?? []).filter((e) => KINDS[e.k] && (!per || (e.d >= per.from && e.d <= per.to)));
   const pending = per ? 0 : data.pending ?? 0;
-  $('corregides').hidden = !list.length && !pending;
+  const press = !data.demo && (per?.from ?? data.daily[0]?.d) <= PRESSURE.at(-1).d;
+  $('fixPress').hidden = !press;
+  $('corregides').hidden = !list.length && !pending && !press;
   const by = {};
   for (const e of list) by[e.k] = (by[e.k] ?? 0) + 1;
   const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${num(n, 0)} ${KINDS[k][2]}`);

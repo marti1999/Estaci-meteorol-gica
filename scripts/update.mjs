@@ -8,6 +8,7 @@ import { listDays, saveDay, loadDay } from './store.mjs';
 import { planRefresh, runRefresh } from './refresh.mjs';
 import { addDays, localParts } from '../site/js/meteo.js';
 import { toCurrent, toPoints, assemble } from '../site/js/readings.js';
+import { calibrate } from '../site/js/calibrate.js';
 import { fetchForecast } from '../site/js/forecast.js';
 
 const root = new URL('../', import.meta.url);
@@ -112,7 +113,7 @@ async function main() {
     const all = [];
     for (const d of [...have].sort()) if (d < today) all.push(...await loadDay(RAW, d));
     all.push(...extra, ...todayPts);
-    const { current: cur, all: clean, points: recent, daily, corrections: log } = assemble(all, current, today, config.tz);
+    const { current: cur, all: clean, points: recent, daily, corrections: log } = assemble(calibrate(all), current, today, config.tz);
 
     await publishDays(clean, today);
 

@@ -50,6 +50,7 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `site/js/menu.js` | Menú del mòbil i parallax |
 | `scripts/update.mjs` | Descàrrega de dades; `refresh.mjs` és la revisió setmanal i `demo.mjs`, les dades d'exemple |
 | `site/js/clean.js` | Correcció de lectures errònies |
+| `site/js/calibrate.js` | Ajust de la pressió d'abans del 24-12-2026, quan la consola estava mal ajustada |
 | `data/raw/` | Lectures originals, un fitxer per dia |
 | `interior/` | Temperatura de dins de casa |
 

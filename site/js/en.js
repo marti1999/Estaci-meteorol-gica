@@ -580,6 +580,7 @@ export default {
   'Rosada': 'Dew point',
   'Direcció': 'Direction',
   'Lectures corregides': 'Corrected readings',
+  'Fins al 24 de desembre de 2026, la consola de l’estació no tenia ben ajustada la pressió. A les lectures d’abans s’hi ha aplicat una correcció fixa per a cada període.': 'Until 24 December 2026, the station console had its pressure set wrongly. Earlier readings have been corrected by a fixed amount for each period.',
   'Veure què s’ha corregit': 'See what was corrected',
   'Quan': 'When',
   'Rebut': 'Received',

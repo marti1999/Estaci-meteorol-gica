@@ -68,6 +68,22 @@ L'historial i la revisió s'aturen si ja han gastat 800 peticions en 24 hores (`
 
 Martí ha confirmat que la pluja del 6-12-2025 (57 mm) i del 14-12-2025 (32 mm) no era real. Han de continuar sortint com a errors.
 
+## Pressió: consola mal ajustada fins al 24-12-2026
+
+La consola calcula la pressió relativa sumant una diferència fixa a l'absoluta, i aquesta diferència ha canviat tres vegades. Martí la va deixar bé el 24-12-2026. `site/js/calibrate.js` ajusta les lectures d'abans, en memòria, perquè surtin com si la consola hagués tingut sempre l'ajust d'ara:
+
+| Fins a (hora local) | Se suma |
+| --- | --- |
+| 9-7-2025, 19:50 (dues lectures) | +1,9 hPa |
+| 24-8-2025, 13:32 | +6,0 hPa |
+| 21-12-2025, 14:37 | +3,7 hPa |
+| 24-12-2026, a partir de les 11:45 aprox. | −8,1 hPa |
+
+- Surt de comparar totes les lectures amb la pressió al nivell del mar d'ICON-EU i IFS (Open-Meteo). Marge: uns 0,4 hPa.
+- `data/raw/` continua amb els valors originals, també després de la revisió setmanal. `calibrate` s'aplica un sol cop, abans de `clean.js`.
+- A l'estiu queden fins a 1 hPa per sobre dels models, perquè la consola no té en compte la temperatura de l'aire. És normal i passarà igual amb les lectures noves.
+- **Si es torna a tocar la pressió relativa a la consola**, cal afegir una línia a `PRESSURE` i revisar els valors de les altres.
+
 ## Què no és al codi
 
 Si es perdés o es passés a un altre compte, caldria refer això a mà:
