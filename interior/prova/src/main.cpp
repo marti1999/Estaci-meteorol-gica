@@ -1,9 +1,14 @@
 // Prova de la placa i el sensor, sense wifi ni Cloudflare.
-// Busca què hi ha connectat al port Grove i escriu una lectura cada 2 segons pel cable USB.
+// Busca què hi ha connectat al port Grove i escriu una lectura cada segon pel cable USB.
 #include <Arduino.h>
 #include <Wire.h>
+#include "qmp6988.h"
 
-constexpr uint8_t PIN_SDA = 2, PIN_SCL = 1, PIN_LED = 7, SHT30 = 0x44;
+constexpr uint8_t PIN_SDA = 2, PIN_SCL = 1, PIN_LED = 7, SHT30 = 0x44, QMP = 0x70;
+constexpr float ELEVATION = 180;  // metres; per comparar amb l'estacio de fora, que dona la pressio a nivell del mar
+
+Qmp6988 press;
+bool pressReady = false;
 
 const char *nameOf(uint8_t address) {
   switch (address) {
@@ -53,6 +58,48 @@ const char *readSensor(float &temp, float &hum) {
   return nullptr;
 }
 
+bool writeReg(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(QMP);
+  Wire.write(reg);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
+}
+
+bool readRegs(uint8_t reg, uint8_t *out, uint8_t count) {
+  Wire.beginTransmission(QMP);
+  Wire.write(reg);
+  if (Wire.endTransmission() != 0 || Wire.requestFrom(QMP, count) != count) return false;
+  for (uint8_t i = 0; i < count; i++) out[i] = Wire.read();
+  return true;
+}
+
+// Engega el sensor de pressió: comprova qui és, llegeix la calibració i el posa a mesurar sense parar.
+bool startPressure() {
+  uint8_t id = 0, cal[25];
+  if (!readRegs(0xD1, &id, 1)) return false;
+  Serial.printf("Sensor de pressio: identificador 0x%02X (%s)\n", id, id == 0x5C ? "correcte" : "inesperat");
+  if (id != 0x5C) return false;
+  writeReg(0xE0, 0xE6);  // reinicia
+  delay(20);
+  writeReg(0xE0, 0x00);
+  delay(20);
+  for (uint8_t i = 0; i < sizeof cal; i++) {
+    if (!readRegs(0xA0 + i, &cal[i], 1)) return false;
+  }
+  press.calibrate(cal);
+  bool ok = writeReg(0xF1, 0x02) && writeReg(0xF4, (1 << 5) | (4 << 2) | 3);  // filtre suau, 8 mesures per lectura, continu
+  delay(500);
+  return ok;
+}
+
+/** Pressió en hPa, o NAN si no respon. */
+float readPressure() {
+  uint8_t b[6];
+  if (!pressReady || !readRegs(0xF7, b, 6)) return NAN;
+  float hpa = press.pascals(((uint32_t)b[0] << 16) | (b[1] << 8) | b[2], ((uint32_t)b[3] << 16) | (b[4] << 8) | b[5]) / 100;
+  return hpa > 300 && hpa < 1100 ? hpa : NAN;
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
@@ -61,17 +108,30 @@ void setup() {
 
 void loop() {
   static uint32_t n = 0, errors = 0;
+  static float first = NAN;
   if (n % 15 == 0) {
-    Serial.printf("--- %s, %d MHz, flash %lu MB, xip a %.0f C ---\n", ESP.getChipModel(), (int)getCpuFrequencyMhz(), (unsigned long)(ESP.getFlashChipSize() >> 20), temperatureRead());
+    Serial.printf("\n--- %s, %d MHz, flash %lu MB, xip a %.0f C ---\n", ESP.getChipModel(), (int)getCpuFrequencyMhz(), (unsigned long)(ESP.getFlashChipSize() >> 20), temperatureRead());
     scan();
+    if (!pressReady) pressReady = startPressure();
   }
   n++;
-  float temp, hum;
+  float temp = NAN, hum = NAN;
   digitalWrite(PIN_LED, HIGH);
   const char *error = readSensor(temp, hum);
+  float hpa = readPressure();
   digitalWrite(PIN_LED, LOW);
-  if (error) errors++;
-  if (error) Serial.printf("%lu ERROR %s (errors: %lu)\n", (unsigned long)n, error, (unsigned long)errors);
-  else Serial.printf("%lu temp=%.2f hum=%.1f errors=%lu\n", (unsigned long)n, temp, hum, (unsigned long)errors);
-  delay(2000);
+  if (error || isnan(hpa)) errors++;
+  if (error) Serial.printf("#%lu  ERROR SHT30: %s", (unsigned long)n, error);
+  else Serial.printf("#%lu  temp %.2f C  hum %.1f %%", (unsigned long)n, temp, hum);
+  if (isnan(hpa)) {
+    Serial.print("  ERROR QMP6988");
+  } else {
+    if (isnan(first) && n > 3) first = hpa;
+    float sea = hpa * pow(1 - 0.0065f * ELEVATION / 288.15f, -5.255f);
+    Serial.printf("  pressio %.2f hPa (a nivell del mar %.1f)", hpa, sea);
+    // Prop de terra, cada metre que puges treu uns 0,12 hPa.
+    if (!isnan(first)) Serial.printf("  alcada %+.1f m", (first - hpa) / 0.12f);
+  }
+  Serial.printf("  errors %lu\n", (unsigned long)errors);
+  delay(1000);
 }
