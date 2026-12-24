@@ -1,4 +1,4 @@
-// Línia de seccions del mòbil i parallax de la capçalera. A l'ordinador no canvia res.
+// Línia de seccions del mòbil i parallax de la capçalera, que a l'ordinador és més suau (styles.css).
 const $ = (id) => document.getElementById(id);
 
 /** Engega el menú i torna una funció per actualitzar-lo quan canvien els noms o les seccions visibles. */
@@ -26,9 +26,9 @@ export function setupMenu() {
     const s = Math.max(0, scrollY);
     // Quan la capçalera ja no es veu, les animacions s'aturen.
     hero.classList.toggle('gone', s > hero.offsetHeight);
+    hero.style.setProperty('--s', Math.min(s, hero.offsetHeight));
     let next = null;
     if (small.matches) {
-      hero.style.setProperty('--s', Math.min(s, hero.offsetHeight));
       const bar = nav.offsetHeight;
       nav.classList.toggle('stuck', main.getBoundingClientRect().top <= bar + 1);
       for (const [a, sec] of links) if (!a.hidden && !sec.hidden && sec.getBoundingClientRect().top <= bar + 120) next = a;

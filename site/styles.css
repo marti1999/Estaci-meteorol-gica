@@ -182,14 +182,19 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .nav a[aria-current]{background:#fff;color:#13212e}
  .nav :is(a,.pickbtn):focus-visible{outline-color:#fff;outline-offset:-4px}.nav a[aria-current]:focus-visible{outline-color:#13212e}
  .pickbtn{width:40px;min-height:40px;padding:0;justify-content:center;font-size:0}.pickbtn .ic{width:20px;height:20px}
- main{position:relative;z-index:1;background:var(--bg);border-radius:22px 22px 0 0}.dated main{border-radius:0}.foot{position:relative;z-index:1;background:var(--bg)}
+ main{border-radius:22px 22px 0 0}.dated main{border-radius:0}
 }
-/* El paisatge es queda quiet i la pàgina hi passa per sobre; --s són els píxels desplaçats. */
-@media(max-width:700px) and (prefers-reduced-motion:no-preference){
+/* Parallax: la capçalera es queda a dalt i la pàgina hi passa per sobre; --s són els píxels desplaçats.
+   Com més diferents són les velocitats (--v) entre elles i de la pàgina (1), més es nota: a l'ordinador, més suau. */
+main,.foot{position:relative;z-index:1;background:var(--bg)}
+@media(prefers-reduced-motion:no-preference){
  .hero{position:sticky;top:0;z-index:0;--s:0}.hero.gone{visibility:hidden}
- .lay{will-change:transform;transform:translateY(calc(var(--s)*var(--v)*-1px))}
- .astre{--v:-.12}.lluny{--v:.14}.mig{--v:.26}.prop{--v:.42}.camp{--v:.58}
- .nuvol{transform:translate(calc(var(--s)*-.16px),calc(var(--s)*.05px))}.nuvol.lent{transform:translate(calc(var(--s)*.1px),calc(var(--s)*-.06px))}
+ .lay{will-change:transform;transform:translate(calc(var(--s)*var(--h,0)*1px),calc(var(--s)*var(--v)*-1px))}
+ .astre{--v:.24}.lluny{--v:.36}.mig{--v:.46}.prop{--v:.57}.camp{--v:.68}.nuvol{--v:.27;--h:-.07}.nuvol.lent{--v:.31;--h:.05}
+ .hero-in{transform:translateY(calc(var(--s)*-.6px));opacity:calc(1 - var(--s)/480)}
+}
+@media(max-width:700px) and (prefers-reduced-motion:no-preference){
+ .astre{--v:-.12}.lluny{--v:.14}.mig{--v:.26}.prop{--v:.42}.camp{--v:.58}.nuvol{--v:-.05;--h:-.16}.nuvol.lent{--v:.06;--h:.1}
  .hero-in{transform:translateY(calc(var(--s)*-.4px));opacity:calc(1 - var(--s)/340)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

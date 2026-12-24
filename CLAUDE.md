@@ -132,6 +132,7 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - La tasca fa commits a `main`: fes `git pull --rebase` abans de pujar res.
 - En publicar, `scripts/stamp.mjs` posa una versió a les adreces del CSS i del JavaScript, perquè el navegador no barregi fitxers nous amb d'altres de desats. Els scripts de `site/js/` s'han d'importar amb `from './nom.js'` o `import('./nom.js')`.
 - El fons de la capçalera és el temps real. Les animacions han de ser només CSS amb `transform` i `opacity`, sense vídeo ni bucles de JavaScript, i s'aturen quan no es veuen. Prova-les amb `?cel=pluja`, `nuvols`, `sol` o `nit`.
+- La capçalera té parallax a tot arreu, més suau a l'ordinador (velocitats `--v` a `site/styles.css`). Amb «reduir moviment» activat al sistema (a Windows, «Efectes d'animació» desactivat) no es mou res, i és expressament.
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.
 
