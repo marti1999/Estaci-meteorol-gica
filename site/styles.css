@@ -16,24 +16,26 @@ a{color:inherit;text-underline-offset:3px}
 
 .hero{position:relative;color:#fff;background:#14406f;overflow:hidden}
 .scene,.lay{position:absolute;inset:0}.scene svg,.scene i{position:absolute;display:block}
-/* Animacions del cel: només transform i opacity, que no obliguen a tornar a pintar res. */
+/* Animacions del cel: només transform i opacity, que no obliguen a tornar a pintar res.
+   L'excepció és el rínxol del vent, que es dibuixa línia a línia i només surt quan bufa. */
 @media(prefers-reduced-motion:no-preference){
  .halo{animation:batec 7s ease-in-out infinite alternate}.coto{animation:gronxa 24s ease-in-out infinite alternate}
  .estrella{animation:pampallugues 4s ease-in-out infinite alternate}.gira{animation:gira 2s linear infinite}
  .fugac{animation:fugac 24s linear infinite}.pluja .fons{animation:cau200 .62s linear infinite}.pluja .davant{animation:cau300 .52s linear infinite}
  .llampec{animation:llampec 9s linear infinite}.llamp{animation:llamp 9s linear infinite}
- .boira{animation:boira 38s ease-in-out infinite alternate}.boira.tornada{animation-direction:alternate-reverse}.rafega{animation:rafega 5s linear infinite}
+ .boira{animation:boira 38s ease-in-out infinite alternate}.boira.tornada{animation-direction:alternate-reverse}.rafega{animation:rafega 7s linear infinite}.rafega path{animation:rinxol 7s cubic-bezier(.35,.1,.5,.95) infinite}
  .neu .fons{animation-duration:9s}.neu .davant{animation-duration:8s}
  .gone .scene *{animation-play-state:paused!important}
 }
 .fugac{top:14%;left:62%;width:70px;height:2px;border-radius:2px;background:linear-gradient(90deg,#fff,#fff0);opacity:0}
 .pluja{position:absolute;inset:0 -30%}.pluja i{inset:-300px 0 0;opacity:.6}.pluja .fons{inset:-200px 0 0;opacity:.4}
 .llampec{inset:0;background:#cfdcf5;opacity:0}.llamp{opacity:0}
-.boira{left:-60%;width:220%}.rafega{left:0;height:2px;border-radius:2px;background:linear-gradient(90deg,#fff0,#fff);opacity:0}.neu i{opacity:.9}.neu .fons{opacity:.65}
+.boira{left:-60%;width:220%}.rafega path{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:.7 2;stroke-dashoffset:0}.neu i{opacity:.9}.neu .fons{opacity:.65}
 @keyframes llampec{0%,92%{opacity:0}92.6%{opacity:.4}94%{opacity:.08}95%{opacity:.26}99%,100%{opacity:0}}
 @keyframes llamp{0%,92%{opacity:0}92.4%{opacity:1}94%{opacity:.35}95%{opacity:.9}97.5%,100%{opacity:0}}
 @keyframes boira{from{transform:translateX(-7%)}to{transform:translateX(7%)}}
-@keyframes rafega{0%{transform:translateX(-240px);opacity:0}15%{opacity:.5}75%{opacity:.4}100%{transform:translateX(100vw);opacity:0}}
+@keyframes rafega{from{transform:translateX(-30px)}to{transform:translateX(50px)}}
+@keyframes rinxol{0%{stroke-dashoffset:.72}85%,100%{stroke-dashoffset:-1.05}}
 @keyframes batec{from{transform:scale(.94);opacity:.75}to{transform:scale(1.1)}}
 @keyframes gronxa{from{transform:translateX(-18px)}to{transform:translateX(26px)}}
 @keyframes pampallugues{from{opacity:.95}to{opacity:.25}}

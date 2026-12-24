@@ -18,7 +18,11 @@ const LAND = {
   bright: ['#3f749c', '#2b6470', '#1c4d4a', '#123a3a'], dull: ['#47687e', '#2c5561', '#1e4547', '#133436'],
   storm: ['#34495a', '#243f49', '#1a3538', '#10282b'], dark: ['#1c3252', '#12304a', '#0d2636', '#091c28'],
 };
-const WINDY = 12; // km/h a partir dels quals es dibuixen ratlles de vent
+const WINDY = 12; // km/h a partir dels quals es dibuixen ràfegues
+const GUST = [
+  'M4 56C60 44 110 62 152 54 196 44 192 6 164 8 136 10 142 56 194 54 236 52 270 44 316 52',
+  'M40 72C90 62 130 80 180 71S262 64 296 70', 'M80 88C116 80 150 94 186 87S228 84 244 87',
+];
 
 /** Rajola de gotes que es repeteix; la llavor canvia la posició de les gotes. */
 function dropTile(size, count, length, width, seed) {
@@ -167,12 +171,23 @@ export function drawScene(box, c) {
   }
   if (snow) fall('pluja neu', Math.min(35, wind), [['fons', flakeTile(200, 22, 1.4, 0.3)], ['davant', flakeTile(300, 20, 2.5, 0.6)]]);
 
+  // Ràfegues: tres línies juntes que es dibuixen soles, fan un rínxol i s'esborren per darrere.
   if (wind >= WINDY) {
-    const l = layer('nuvol');
-    for (const [i, y] of [0.3, 0.47, 0.6, 0.39].entries()) {
-      const n = piece(l, 'rafega');
-      n.style.top = `${H * y}px`; n.style.width = `${(small ? 110 : 220) * (1 - i * 0.15)}px`;
-      timing(n, Math.max(2.4, 90 / wind) + i * 0.7, i * 1.9);
+    const l = layer('nuvol'), T = 3 + 96 / wind; // segons: uns 11 amb vent fluix i 5 amb vent molt fort
+    for (const [i, [x, y]] of (small ? [[0.42, 0.42], [0.05, 0.55], [0.5, 0.2]] : [[0.5, 0.42], [0.3, 0.6], [0.7, 0.22], [0.08, 0.66]]).entries()) {
+      const w = (small ? 210 : 320) * (1 - i * 0.1), pace = T * (1 + i * 0.12), delay = performance.now() / 1000 + pace * i * 0.31;
+      const g = el('svg', { class: 'rafega', width: w, height: w * 0.32, viewBox: '0 0 320 102' });
+      const fade = el('linearGradient', { id: `rafega${i}`, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 320, y1: 0, y2: 0 });
+      for (const [offset, opacity] of [[0, 0], [0.4, 0.8], [0.75, 0.7], [1, 0]]) fade.append(el('stop', { offset, 'stop-color': '#fff', 'stop-opacity': opacity }));
+      g.append(fade);
+      for (const [k, d] of GUST.entries()) {
+        const line = el('path', { d, pathLength: 1, stroke: `url(#rafega${i})`, opacity: 1 - k * 0.18 });
+        line.style.animationDuration = `${pace}s`; line.style.animationDelay = `${k * pace * 0.07 - delay}s`;
+        g.append(line);
+      }
+      g.style.left = `${W * x}px`; g.style.top = `${H * y}px`;
+      g.style.animationDuration = `${pace}s`; g.style.animationDelay = `${-delay}s`;
+      l.append(g);
     }
   }
 }
