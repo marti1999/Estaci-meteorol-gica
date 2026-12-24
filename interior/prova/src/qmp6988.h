@@ -7,10 +7,11 @@ struct Qmp6988 {
 
   /** Cada sensor surt de fàbrica amb 25 bytes propis que en corregeixen els petits defectes. */
   void calibrate(const uint8_t *c) {
-    auto word = [c](int i) { return (double)(int16_t)((c[i] << 8) | c[i + 1]); };
+    // No es pot dir «word»: Arduino té una macro amb aquest nom que el substituiria sense avisar.
+    auto signed16 = [c](int i) { return (double)(int16_t)((c[i] << 8) | c[i + 1]); };
     // Nombres de 20 bits amb signe: es pugen a dalt de tot i es tornen a baixar perquè conservin el signe.
     auto wide = [c](int i, uint8_t low) { return ((int32_t)(((uint32_t)c[i] << 24) | ((uint32_t)c[i + 1] << 16) | ((uint32_t)low << 12)) >> 12) / 16.0; };
-    auto coef = [&](int i, double base, double span) { return base + span * word(i) / 32767; };
+    auto coef = [&](int i, double base, double span) { return base + span * signed16(i) / 32767; };
     b00 = wide(0, c[24] >> 4);
     bt1 = coef(2, 1.0e-1, 9.1e-2);
     bt2 = coef(4, 1.2e-8, 1.2e-6);
