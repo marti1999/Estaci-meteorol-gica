@@ -6,8 +6,8 @@
   "vars": {
     "TZ_NAME": "Europe/Madrid",
     "ALLOWED_ORIGIN": "https://marti1999.github.io",
-    // "si" deixa veure l'interior a tothom, sense contrasenya.
-    "PUBLIC_READ": "no"
+    // "si" deixa veure l'interior a tothom. Amb "no", la web torna a demanar VIEW_PASSWORD.
+    "PUBLIC_READ": "si"
   },
   "d1_databases": [{ "binding": "DB", "database_name": "estacio" }]
 }

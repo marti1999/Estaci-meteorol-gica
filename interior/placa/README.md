@@ -84,7 +84,7 @@ El port USB només el pot fer servir un programa alhora: cal tancar la finestra 
 
 ## Dades i privacitat
 
-- L'enviament va xifrat i amb una clau. A la web, les dades de dins demanen contrasenya.
+- L'enviament va xifrat i amb una clau. A la web, les dades de dins les pot veure tothom.
 - Cloudflare guarda totes les lectures, minut a minut, sense esborrar-ne cap. Si una arriba dues vegades, només en guarda una.
 - El sensor també pot mesurar la pressió, però no s'envia.
 - El wifi i la clau són a la memòria de la placa sense xifrar. Abans de regalar-la o llençar-la, cal esborrar-la amb `pio run -t erase`.

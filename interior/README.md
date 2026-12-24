@@ -1,6 +1,6 @@
 # Temperatura interior
 
-La placa (M5Stack NanoC6 amb el sensor ENV III) mesura cada minut i envia les lectures cada 5 a un servei gratuït de Cloudflare, que les desa en una base de dades D1. La web les llegeix d'allà, amb contrasenya. L'exterior no hi passa: continua a GitHub.
+La placa (M5Stack NanoC6 amb el sensor ENV III) mesura cada minut i envia les lectures cada 5 a un servei gratuït de Cloudflare, que les desa en una base de dades D1. La web les llegeix d'allà. L'exterior no hi passa: continua a GitHub.
 
 | Carpeta | Què hi ha |
 | --- | --- |
@@ -14,7 +14,7 @@ El servei ja està desplegat. Cloudflare està connectat a aquest repositori i e
 1. A Cloudflare, crea un Worker important aquest repositori, amb **Root directory** `interior/worker`, sense *build command* i amb `npx wrangler deploy` com a *deploy command*. La base de dades es crea sola. El nom del Worker ha de ser el de `wrangler.jsonc`.
 2. Un cop desplegat, a **Settings → Variables and Secrets** del Worker (no a la secció Builds), afegeix dos secrets:
    - `DEVICE_KEY`: la clau de la placa, de 20 caràcters o més. Només permet afegir lectures.
-   - `VIEW_PASSWORD`: la que demana la web, de 10 caràcters o més.
+   - `VIEW_PASSWORD`: la que demana la web si `PUBLIC_READ` és `no`, de 10 caràcters o més. Cal posar-la encara que no es demani.
 3. Posa l'adreça del Worker (`https://….workers.dev`, sense barra al final) a `indoorUrl`, dins de `config.json`. Si és buida, la web no ensenya res de l'interior.
 
 No posis les claus en cap fitxer del repositori, que és públic.
@@ -38,7 +38,7 @@ Sense internet, la placa guarda fins a 7 dies de lectures, cadascuna amb la seva
 ## Bo de saber
 
 - Límit gratuït de D1: 100.000 files escrites al dia, i en fem servir unes 1.700. Si es passés, el servei s'aturaria fins l'endemà, sense cobrar res.
-- Per ensenyar l'interior a tothom, canvia `PUBLIC_READ` a `si` a `worker/wrangler.jsonc`.
+- Tothom pot veure l'interior. Per demanar contrasenya, canvia `PUBLIC_READ` a `no` a `worker/wrangler.jsonc`.
 - Si canvies `VIEW_PASSWORD`, tots els dispositius l'hauran de tornar a escriure.
 - Per veure la secció amb dades simulades: <https://marti1999.github.io/Estaci-meteorol-gica/?interior=exemple#interior>.
 

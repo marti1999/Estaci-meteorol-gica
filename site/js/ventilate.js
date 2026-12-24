@@ -1,5 +1,5 @@
 // Quan ventilar: compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Funcions pures, sense DOM.
-// Es calcula al navegador amb les dades privades de dins: el resultat no s'ha de publicar enlloc.
+// Es calcula al navegador, amb les dades de dins que dona el servei.
 import { isNum, absHumidity, daysBetween } from './meteo.js';
 import { num, deg, clock } from './format.js';
 import { T } from './i18n.js';

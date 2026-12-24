@@ -653,8 +653,6 @@ export default {
   'Envia les mesures per wifi cada 5 minuts.': 'Envía las medidas por wifi cada 5 minutos.',
   'Workers i D1': 'Workers y D1',
   'Un petit servei rep les mesures i les desa en una base de dades.': 'Un pequeño servicio recibe las medidas y las guarda en una base de datos.',
-  'Accés privat': 'Acceso privado',
-  'Només pot veure les dades de dins qui la sap.': 'Solo puede ver los datos de dentro quien la sabe.',
   'La teva pantalla': 'Tu pantalla',
   'El navegador dibuixa els gràfics, calcula les conclusions i busca dades noves cada 5 minuts.': 'El navegador dibuja los gráficos, calcula las conclusiones y busca datos nuevos cada 5 minutos.',
   'Preguntes habituals': 'Preguntas habituales',

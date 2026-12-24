@@ -13,7 +13,7 @@ Tot el que cal saber per mantenir aquesta web sense haver-la vist mai. El [READM
 ```
 Estació → Weather Underground → GitHub Actions → GitHub Pages → navegador
                                  ↑ Open-Meteo (previsió i clima)
-Placa de dins → Cloudflare (Worker + D1) ─────────────────────→ navegador, amb contrasenya
+Placa de dins → Cloudflare (Worker + D1) ─────────────────────→ navegador
 ```
 
 El navegador no demana mai res a Weather Underground: les visites no gasten peticions. La previsió sí que la pot tornar a demanar a Open-Meteo si la publicada té més d'una hora.
@@ -95,7 +95,7 @@ Al lloc on és ara, el sensor queda a l'ombra a les tardes, i poc sol no vol dir
 
 ## Quan ventilar
 
-`site/js/ventilate.js` compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Surt a «A casa» i, si s'ha entrat la contrasenya, també canvia el consell de «És bon moment per…». Es calcula al navegador: **el resultat surt de dades privades i no s'ha de publicar**.
+`site/js/ventilate.js` compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Surt a «A casa» i també canvia el consell de «És bon moment per…». Es calcula al navegador.
 
 - **Dia fresc:** es tracta de renovar l'aire perdent poca calor. Guanyen les hores més càlides entre les 8 i les 22 h, i perden les més fredes. Es compara l'aigua que porta l'aire (g/m³), no el percentatge d'humitat.
 - **Dia de calor** (26° o més a fora, o a dins): es tracta de refrescar. Cal que a fora hi hagi 2° menys i que l'aire tingui menys energia (entalpia) que el de dins. Si és més fresc però més humit, amb l'aire condicionat engegat no surt a compte obrir.
@@ -114,7 +114,7 @@ Si es perdés o es passés a un altre compte, caldria refer això a mà:
 
 **Cloudflare**
 - Worker `estaci-meteorol-gica`, connectat a aquest repositori. **Root directory: `interior/worker`**, sense *build command*, i `npx wrangler deploy` com a *deploy command*. Es torna a desplegar amb cada canvi a `main`; el resultat surt als *checks* del commit.
-- Secrets del Worker: `DEVICE_KEY` (la placa) i `VIEW_PASSWORD` (la web).
+- Secrets del Worker: `DEVICE_KEY` (la placa) i `VIEW_PASSWORD` (la web; ara no es demana, però el servei no funciona si no hi és).
 - Base de dades D1 `estacio`. Es crea sola, i les taules també.
 
 **Placa** (M5Stack NanoC6 amb sensor ENV III): el wifi i la mateixa `DEVICE_KEY` es desen a la seva memòria amb `python interior/placa/eina.py configura`, amb la placa connectada per USB. El programa no porta cap secret. A la memòria no hi van xifrats: cal esborrar-la abans de regalar la placa. Com funciona, la llum i què passa si falla alguna cosa: [interior/placa/README.md](interior/placa/README.md), que cal mantenir al dia si canvia el programa.
@@ -127,7 +127,7 @@ Si canvia l'adreça de la web, cal actualitzar `ALLOWED_ORIGIN` a `interior/work
 
 - **L'exterior a GitHub, l'interior a Cloudflare.** Amb GitHub n'hi ha prou per a un retard d'uns 10 minuts. La placa necessita un lloc on enviar dades, i el de Cloudflare és gratuït. L'exterior s'hi podria passar algun dia.
 - **`cloudflare/` és un pla B sense desplegar.** Donaria dades exteriors gairebé al moment. Només es faria servir si GitHub deixés d'anar bé. Mentre `liveUrl` sigui buit, no fa res.
-- **L'interior demana contrasenya**, perquè les dades de dins poden revelar si hi ha algú a casa. Es canvia amb `PUBLIC_READ`.
+- **L'interior és públic**, sense contrasenya, per decisió de Martí (24-12-2026). Les dades de dins poden revelar si hi ha algú a casa: per tornar-la a demanar, posa `PUBLIC_READ` a `no` a `interior/worker/wrangler.jsonc`. La web ja ho detecta sola.
 - **API oficial i no *web scraping***, que seria més fràgil.
 - **Disseny:** consistent i discret. Res de franges de color que trenquin la pàgina, i el que és secundari, més avall o plegat. Ha de funcionar en mòbil i ordinador, en clar i fosc.
 - **Contingut:** conclusions ja fetes i curiositats, no només xifres. Els consells no han de ser massa bàsics.
