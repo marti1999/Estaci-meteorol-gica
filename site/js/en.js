@@ -598,7 +598,6 @@ export default {
   'Allotjament': 'Hosting',
   'Publica la web amb les dades ja preparades.': 'Publishes the site with the data ready to use.',
   'La temperatura de casa': 'The temperature at home',
-  'En preparació': 'Coming soon',
   'El sensor': 'The sensor',
   'Mesura la temperatura i la humitat cada minut.': 'Measures temperature and humidity every minute.',
   'La placa': 'The board',

@@ -99,7 +99,7 @@ Si es perdés o es passés a un altre compte, caldria refer això a mà:
 - Secrets del Worker: `DEVICE_KEY` (la placa) i `VIEW_PASSWORD` (la web).
 - Base de dades D1 `estacio`. Es crea sola, i les taules també.
 
-**Placa:** `interior/placa/src/secrets.h`, que Git ignora, amb el wifi i la mateixa `DEVICE_KEY`.
+**Placa** (M5Stack NanoC6 amb sensor ENV III): el wifi i la mateixa `DEVICE_KEY` es desen a la seva memòria amb `python interior/placa/eina.py configura`, amb la placa connectada per USB. El programa no porta cap secret. A la memòria no hi van xifrats: cal esborrar-la abans de regalar la placa.
 
 Els valors dels secrets no es poden tornar a llegir ni a GitHub ni a Cloudflare. Si es perden, se'n posen de nous.
 
@@ -135,8 +135,7 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.
 
-## Pendent (23-12-2026)
+## Pendent (24-12-2026)
 
-- Ha d'arribar la placa (M5Stack NanoC6 amb sensor ENV III). El programa compila, però no s'ha provat en una placa real. Els passos són a `interior/README.md`.
-- Quan funcioni, treure l'etiqueta «En preparació» de `#muntatge`.
+- La placa envia lectures des del 24-12-2026. Falta comparar-ne la temperatura amb un altre termòmetre.
 - Idea per més endavant: fer servir la mateixa placa amb Home Assistant.

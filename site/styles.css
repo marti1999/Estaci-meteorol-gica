@@ -137,7 +137,6 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
 .curios b{display:block;font-size:30px;line-height:1.15;font-weight:600;color:#ffcb45;letter-spacing:-.01em}.curios b small{font-size:17px;font-weight:500;margin-left:5px;letter-spacing:0}.curios p{margin-top:6px;color:#dce8f3}
 .flow{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:36px 0;margin-top:28px}
 .lane{--c:var(--today);grid-column:1}.lane.in{--c:var(--rain)}.lane h3{margin:0;font-size:18px}
-.soon{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:7px;background:#ffcb45;color:#13212e;font-size:13px}
 .lane ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}
 .lane li{position:relative;padding-right:22px}
 .lane li::before{content:"";position:absolute;top:26px;left:56px;right:0;height:4px;background:var(--c)}

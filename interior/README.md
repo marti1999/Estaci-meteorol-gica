@@ -21,9 +21,15 @@ No posis les claus en cap fitxer del repositori, que és públic.
 
 ## 2. Placa
 
-1. Copia `placa/src/secrets.example.h` amb el nom `secrets.h` i omple'l. Git l'ignora.
-2. Connecta la placa per USB i, dins de `placa/`, executa `pio run -t upload`. Si no la troba, desendolla-la, mantén premut el botó mentre la tornes a connectar i repeteix-ho.
-3. `pio device monitor` mostra què fa.
+El programa no porta cap secret: el wifi i la clau es desen a la memòria de la placa mateixa.
+
+1. Connecta la placa per USB i, dins de `placa/`, executa `pio run -t upload`. Si no la troba, desendolla-la, mantén premut el botó mentre la tornes a connectar i repeteix-ho.
+2. Executa `python eina.py configura` (cal `pip install pyserial`) i escriu el nom i la contrasenya del wifi, que ha de ser de 2,4 GHz, i la `DEVICE_KEY`.
+3. La mateixa finestra ensenya què fa la placa. Per tornar-ho a mirar un altre dia, `python eina.py`.
+
+Mentre és oberta, s'hi pot escriure `ESTAT` (com va tot), `TALLA` (talla el wifi, per provar què passa sense internet) i `TORNA`.
+
+Per canviar de wifi o de clau, repeteix el pas 2. Gravar una versió nova amb `pio run -t upload` conserva la configuració; gravar-hi `firmware.factory.bin` a la posició 0x0 l'esborra.
 
 Llum blava: apagada, tot bé; parpelleig lent, no pot enviar; ràpid, el sensor no respon.
 
