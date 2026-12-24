@@ -46,7 +46,7 @@ No hi ha dependències ni pas de compilació. Cal Node 20 o superior.
 | `site/js/period.js` | Dates triades: setmanes, mesos, hores i conclusions d'un període passat |
 | `site/js/i18n.js`, `es.js`, `en.js` | Idiomes: el català és l'original i els altres dos fitxers en són les traduccions |
 | `site/js/meteo.js` | Càlculs de sol, lluna, vent i humitat |
-| `site/js/charts.js`, `scene.js` | Gràfics i paisatge animat de la capçalera. Per provar un cel: `?cel=pluja`, `nuvols`, `sol` o `nit` |
+| `site/js/charts.js`, `scene.js` | Gràfics i paisatge animat de la capçalera. Quin cel toca ho decideix `sky.js`. Per provar-ne un: `?cel=nit+pluja+vent` |
 | `site/js/menu.js` | Menú del mòbil i parallax |
 | `scripts/update.mjs` | Descàrrega de dades; `refresh.mjs` és la revisió setmanal i `demo.mjs`, les dades d'exemple |
 | `site/js/clean.js` | Correcció de lectures errònies |

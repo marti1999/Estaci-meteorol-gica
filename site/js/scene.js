@@ -1,33 +1,24 @@
-// Paisatge de la capçalera: el cel segueix l'hora, el sol, el vent i la pluja reals.
+// Paisatge de la capçalera. Quin cel toca ho decideix sky.js; aquí només es dibuixa.
 // Cada part és un element a part perquè les animacions (a styles.css) només moguin o esvaeixin
 // coses ja pintades: ho fa la targeta gràfica, sense JavaScript ni tornar a dibuixar.
 import { el } from './charts.js';
 import { moonPhase } from './meteo.js';
+import { skyState } from './sky.js';
 
+// Colors de dalt i de baix del cel: serè, tapat i de tempesta.
 const SKIES = {
-  night: ['#0a1730', '#243d63'], twilight: ['#1f3566', '#c9705a'], low: ['#1d558f', '#e0a56b'],
-  day: ['#12589c', '#6fb1dc'], grey: ['#3a5268', '#8397a6'],
+  night: [['#0a1730', '#243d63'], ['#121b2a', '#333f50'], ['#0b111c', '#26303f']],
+  twilight: [['#1f3566', '#c9705a'], ['#2a3347', '#80696f'], ['#1b2231', '#544d5c']],
+  low: [['#1d558f', '#e0a56b'], ['#3b4f64', '#a8998c'], ['#25313f', '#6f6b69']],
+  day: [['#12589c', '#6fb1dc'], ['#3a5268', '#8397a6'], ['#25323f', '#5b6a78']],
 };
-export function skyName(alt, ratio, raining) {
-  if (alt < -7) return 'night';
-  if (alt < 1) return 'twilight';
-  if (raining || (ratio !== null && ratio < 0.3)) return 'grey';
-  return alt < 10 ? 'low' : 'day';
-}
-
-
-/** Per provar un cel sense esperar que passi: ?cel=pluja, ?cel=nuvols, ?cel=sol o ?cel=nit. */
-export function previewSky(c, name) {
-  const at = (f) => c.times.sunrise + (c.times.sunset - c.times.sunrise) * f;
-  const day = { stale: false, now: at(0.6), sun: { ...c.sun, altitude: 30 }, skyRatio: 1, cur: { ...c.cur, rate: 0, wind: 8 } };
-  const o = {
-    pluja: { ...day, skyRatio: 0.2, cur: { ...c.cur, rate: 6, wind: 18 } },
-    nuvols: { ...day, skyRatio: 0.6 },
-    sol: day,
-    nit: { ...day, now: at(1.4), sun: { ...c.sun, altitude: -40 }, skyRatio: null },
-  }[name];
-  return o ? { ...c, ...o } : c;
-}
+const CLOUD = { night: '#5d6e87', twilight: '#c3a3ab', low: '#f0ddcb', day: '#e8eff5' };
+const FOG = { night: '#76869a', twilight: '#c2adb1', low: '#d3c4b6', day: '#c9d3da' };
+const LAND = {
+  bright: ['#3f749c', '#2b6470', '#1c4d4a', '#123a3a'], dull: ['#47687e', '#2c5561', '#1e4547', '#133436'],
+  storm: ['#34495a', '#243f49', '#1a3538', '#10282b'], dark: ['#1c3252', '#12304a', '#0d2636', '#091c28'],
+};
+const WINDY = 12; // km/h a partir dels quals es dibuixen ratlles de vent
 
 /** Rajola de gotes que es repeteix; la llavor canvia la posició de les gotes. */
 function dropTile(size, count, length, width, seed) {
@@ -36,13 +27,18 @@ function dropTile(size, count, length, width, seed) {
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><path d="${d}" stroke="#dcebf7" stroke-width="${width}" stroke-linecap="round"/></svg>`)}")`;
 }
 
+/** Rajola de flocs, igual que la de gotes. */
+function flakeTile(size, count, radius, seed) {
+  let d = '';
+  for (let i = 1; i <= count; i++) d += `M${((i * 0.618034 + seed) % 1 * (size - 8) + 4).toFixed(1)} ${((i * 0.754878 + seed) % 1 * (size - 8) + 4).toFixed(1)}h0`;
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><path d="${d}" stroke="#fff" stroke-width="${radius * 2}" stroke-linecap="round"/></svg>`)}")`;
+}
+
 export function drawScene(box, c) {
   const W = box.clientWidth || 1200, H = box.clientHeight || 560, small = W < 700;
   const base = small ? 62 : 0; // al mòbil, el terra puja per deixar lloc a la línia de seccions
-  const raining = !c.stale && c.cur.rate > 0;
-  const wind = c.stale || !(c.cur.wind > 0) ? 0 : c.cur.wind;
-  const name = skyName(c.sun.altitude, c.skyRatio, raining);
-  const [top, low] = SKIES[name];
+  const { base: name, cover, rain, storm, fog, snow, wind } = skyState(c);
+  const [top, low] = SKIES[name][storm ? 2 : cover === 2 ? 1 : 0];
   const dark = name === 'night' || name === 'twilight';
   box.replaceChildren();
   // La línia de seccions, quan es queda a dalt, manté el color del cel.
@@ -61,6 +57,16 @@ export function drawScene(box, c) {
   // La pàgina es repinta cada pocs minuts: el retard negatiu fa que l'animació continuï on era.
   const timing = (n, seconds, offset = 0) => { n.style.animationDuration = `${seconds}s`; n.style.animationDelay = `${-(performance.now() / 1000 + offset)}s`; };
 
+  const piece = (parent, cls) => { const n = document.createElement('i'); n.className = cls; parent.append(n); return n; };
+
+  // El llamp il·lumina el cel per darrere de tot, fluix i cada 9 segons, perquè no molesti la vista.
+  if (storm) {
+    const sky = layer('astre'), size = small ? 0.8 : 1.2;
+    timing(piece(sky, 'llampec'), 9);
+    const bolt = sprite(sky, 'llamp', W * (small ? 0.84 : 0.62), H * (small ? 0.47 : 0.5), 90 * size, 200 * size, el('path', { d: 'M8 -96 -20 -20 2 -24 -26 40 0 34 -18 96', transform: `scale(${size})`, fill: 'none', stroke: '#fff6d8', 'stroke-width': 3.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    timing(bolt, 9);
+  }
+
   // El sol recorre l'arc de la sortida (esquerra) a la posta (dreta).
   const f = (c.now - c.times.sunrise) / (c.times.sunset - c.times.sunrise);
   const right = small ? W * 0.78 : W * 0.4;
@@ -69,13 +75,13 @@ export function drawScene(box, c) {
   if (f > -0.03 && f < 1.03) {
     const cx = right + (W * 0.94 - right) * f;
     const cy = horizon - Math.sin(Math.PI * Math.max(0, Math.min(1, f))) * H * (small ? 0.58 : 0.52);
-    if (name !== 'grey') {
+    if (cover < 2) {
       const r = small ? 30 : 46, d = r * 4;
       const halo = sprite(sky, 'halo', cx, cy, d, d, el('circle', { r: r * 1.9, fill: '#ffe39a', opacity: 0.18 }), el('circle', { r: r * 1.4, fill: '#ffe39a', opacity: 0.25 }));
       timing(halo, 7);
       sprite(sky, '', cx, cy, d, d, el('circle', { r, fill: '#ffd35c' }));
     }
-  } else {
+  } else if (cover < 2) {
     const stars = el('svg', { width: W, height: H });
     for (let i = 0; i < 46; i++) {
       const x = (i * 0.618034 % 1) * W, y = (i * 0.414214 % 1) * H * 0.62, opacity = 0.35 + (i % 4) * 0.12;
@@ -83,28 +89,29 @@ export function drawScene(box, c) {
       else timing(sprite(sky, 'estrella', x, y, 6, 6, el('circle', { r: 1.7, fill: '#fff' })), 3 + i % 4, i);
     }
     sky.prepend(stars);
-    if (!raining) { const n = document.createElement('i'); n.className = 'fugac'; sky.append(n); timing(n, 24); }
+    if (!cover) timing(piece(sky, 'fugac'), 24);
     const p = moonPhase(c.now), r = small ? 25 : 38, cx = 0, cy = 0;
     // Part il·luminada: mig cercle i un terminador el·líptic.
     const k = Math.cos(2 * Math.PI * p), wax = p < 0.5;
     sprite(sky, '', W * 0.83, H * (small ? 0.3 : 0.27), r * 2 + 4, r * 2 + 4, el('circle', { r, fill: '#ffffff', opacity: 0.1 }), el('path', { d: `M${cx} ${cy - r}A${r} ${r} 0 0 ${wax ? 1 : 0} ${cx} ${cy + r}A${Math.abs(k) * r} ${r} 0 0 ${(k > 0) === wax ? 0 : 1} ${cx} ${cy - r}Z`, fill: '#f3eccf' }));
   }
 
-  const cloudy = raining || (c.skyRatio !== null && c.skyRatio < 0.75);
-  if (cloudy) {
+  if (cover) {
     // Es gronxen a la dreta i no travessen el cel, perquè no tapin mai la temperatura.
     const spots = small ? [[0.74, 0.14, 1.1, 0.75], [0.99, 0.38, 1, 0.6], [0.36, 0.11, 0.7, 0.45]] : [[0.7, 0.34, 1.3, 0.75], [0.93, 0.5, 1, 0.6], [0.5, 0.6, 0.8, 0.45]];
+    if (fog) spots.splice(0); // dins la boira només es veuen, tènues, els núvols de dalt
+    if (cover === 2) spots.unshift(...(small ? [[0.95, 0.05, 1.3, 0.4], [0.62, 0.03, 1, 0.35], [0.9, 0.27, 0.9, 0.4]] : [[0.84, 0.16, 1.5, 0.45], [0.55, 0.16, 1.1, 0.4], [0.33, 0.1, 0.9, 0.3]]));
     for (const [i, [x, y, s, opacity]] of spots.entries()) {
       const u = (small ? 42 : 74) * s;
       const n = sprite(layer(i % 2 ? 'nuvol lent' : 'nuvol'), 'coto', W * x, H * y, u * 3.4, u * 2.4,
-        el('path', { d: `M${-u * 1.5} ${u * 0.5}a${u * 0.5} ${u * 0.5} 0 0 1 ${u * 0.4} ${-u * 0.75}a${u * 0.8} ${u * 0.8} 0 0 1 ${u * 1.5} ${-u * 0.15}a${u * 0.55} ${u * 0.55} 0 0 1 ${u * 0.8} ${u * 0.9}Z`, fill: '#e8eff5', opacity }));
+        el('path', { d: `M${-u * 1.5} ${u * 0.5}a${u * 0.5} ${u * 0.5} 0 0 1 ${u * 0.4} ${-u * 0.75}a${u * 0.8} ${u * 0.8} 0 0 1 ${u * 1.5} ${-u * 0.15}a${u * 0.55} ${u * 0.55} 0 0 1 ${u * 0.8} ${u * 0.9}Z`, fill: storm ? '#77869a' : CLOUD[name], opacity }));
       timing(n, Math.max(9, 24 - wind * 0.5) + i * 5, i * 11);
     }
   }
 
   // Montseny al fons, turons i plana del Vallès al davant.
   const X = (v) => (v * W).toFixed(1), Y = (v) => (H - base - v).toFixed(1);
-  const far = dark ? '#1c3252' : '#3f749c', mid = dark ? '#12304a' : '#2b6470', near = dark ? '#0d2636' : '#1c4d4a', field = dark ? '#091c28' : '#123a3a';
+  const [far, mid, near, field] = LAND[dark ? 'dark' : storm ? 'storm' : cover === 2 ? 'dull' : 'bright'];
   const land = (cls, up, path) => {
     const height = up + base;
     const n = el('svg', { width: W, height, viewBox: `0 ${H - height} ${W} ${height}` });
@@ -112,8 +119,21 @@ export function drawScene(box, c) {
     const l = layer(cls); l.append(n);
     return l;
   };
+  // La boira es posa entre les muntanyes: com més lluny, menys es veuen.
+  const mist = (cls, height, opacity, seconds) => {
+    if (!fog) return;
+    const l = layer(cls);
+    for (const [k, dim] of [[0, 1], [1, 0.7]]) {
+      const n = piece(l, k ? 'boira tornada' : 'boira');
+      n.style.height = `${height}px`; n.style.top = `${H - base - height * (k ? 0.8 : 0.95)}px`; n.style.opacity = opacity * dim;
+      n.style.backgroundImage = `radial-gradient(closest-side,${FOG[name]},${FOG[name]}00)`;
+      timing(n, seconds * (k ? 1.4 : 1), k * 9);
+    }
+  };
   land('lluny', 185, el('path', { d: `M0 ${H}V${Y(92)}C${X(0.12)} ${Y(100)} ${X(0.22)} ${Y(112)} ${X(0.34)} ${Y(104)}S${X(0.5)} ${Y(128)} ${X(0.58)} ${Y(152)}C${X(0.62)} ${Y(166)} ${X(0.64)} ${Y(178)} ${X(0.675)} ${Y(180)}C${X(0.7)} ${Y(172)} ${X(0.72)} ${Y(158)} ${X(0.755)} ${Y(164)}C${X(0.785)} ${Y(172)} ${X(0.8)} ${Y(160)} ${X(0.85)} ${Y(136)}S${X(0.95)} ${Y(112)} ${W} ${Y(116)}V${H}Z`, fill: far }));
+  mist('lluny', 270, 0.9, 38);
   land('mig', 120, el('path', { d: `M0 ${H}V${Y(104)}C${X(0.1)} ${Y(116)} ${X(0.2)} ${Y(82)} ${X(0.34)} ${Y(76)}S${X(0.62)} ${Y(104)} ${X(0.78)} ${Y(86)}S${X(0.94)} ${Y(84)} ${W} ${Y(94)}V${H}Z`, fill: mid }));
+  mist('mig', 190, 0.75, 30);
   land('prop', 72, el('path', { d: `M0 ${H}V${Y(54)}C${X(0.18)} ${Y(66)} ${X(0.34)} ${Y(36)} ${X(0.54)} ${Y(48)}S${X(0.86)} ${Y(70)} ${W} ${Y(48)}V${H}Z`, fill: near }));
   const front = land('camp', 32, el('path', { d: `M0 ${H}V${Y(18)}C${X(0.3)} ${Y(30)} ${X(0.6)} ${Y(10)} ${W} ${Y(26)}V${H}Z`, fill: field }));
 
@@ -132,15 +152,27 @@ export function drawScene(box, c) {
     if (wind) timing(vane, turn, turn * phase);
   }
 
-  if (raining) {
-    const heavy = Math.min(1, c.cur.rate / 12);
+  mist('prop', 120, 0.5, 24);
+
+  // Pluja i neu: rajoles que baixen, inclinades pel vent.
+  const fall = (cls, lean, tiles) => {
     const slope = document.createElement('div');
-    slope.className = 'pluja'; slope.style.transform = `skewX(${-Math.min(20, 4 + wind * 0.5)}deg)`;
-    for (const [cls, size, count, length, width] of [['fons', 200, 9 + heavy * 12, 11, 1], ['davant', 300, 7 + heavy * 13, 22, 1.7]]) {
-      const n = document.createElement('i');
-      n.className = cls; n.style.backgroundImage = dropTile(size, Math.round(count), length, width, size / 700);
-      slope.append(n);
-    }
+    slope.className = cls; slope.style.transform = `skewX(${-lean}deg)`;
+    for (const [part, image] of tiles) piece(slope, part).style.backgroundImage = image;
     box.append(slope);
+  };
+  if (rain) {
+    const heavy = Math.min(1, rain / 12);
+    fall('pluja', Math.min(24, 4 + wind * 0.5), [['fons', 200, 9 + heavy * 12, 11, 1], ['davant', 300, 7 + heavy * 13, 22, 1.7]].map(([part, size, count, length, width]) => [part, dropTile(size, Math.round(count), length, width, size / 700)]));
+  }
+  if (snow) fall('pluja neu', Math.min(35, wind), [['fons', flakeTile(200, 22, 1.4, 0.3)], ['davant', flakeTile(300, 20, 2.5, 0.6)]]);
+
+  if (wind >= WINDY) {
+    const l = layer('nuvol');
+    for (const [i, y] of [0.3, 0.47, 0.6, 0.39].entries()) {
+      const n = piece(l, 'rafega');
+      n.style.top = `${H * y}px`; n.style.width = `${(small ? 110 : 220) * (1 - i * 0.15)}px`;
+      timing(n, Math.max(2.4, 90 / wind) + i * 0.7, i * 1.9);
+    }
   }
 }

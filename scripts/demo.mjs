@@ -60,6 +60,6 @@ export function demoData(config, nowMs) {
   return {
     demo: true, generatedAt: nowMs, current: { ...cur, epoch: Math.floor(nowMs / 1000) - 120, feels: r1(lastP.temp - 0.3), rate: 0 },
     points, daily, normals: { source: 'exemple', days },
-    forecast: { daily: fc, hourly: fc.slice(0, 3).flatMap((f) => Array.from({ length: 24 }, (_, h) => ({ d: f.d, m: h * 60, temp: f.tmin, rain: 0, prob: f.prob, cloud: f.code <= 1 ? 10 : f.code === 2 ? 45 : 90 }))) },
+    forecast: { daily: fc, hourly: fc.slice(0, 3).flatMap((f) => Array.from({ length: 24 }, (_, h) => ({ d: f.d, m: h * 60, temp: f.tmin, rain: 0, prob: f.prob, cloud: f.code <= 1 ? 10 : f.code === 2 ? 45 : 90, code: f.code }))) },
   };
 }
