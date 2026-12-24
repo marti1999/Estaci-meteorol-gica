@@ -91,4 +91,4 @@ El port USB només el pot fer servir un programa alhora: cal tancar la finestra 
 
 ## Què s'ha provat
 
-El 24-12-2026, amb la placa real: uns quants enviaments seguits, 11 minuts sense wifi i un reinici sense wifi. Es van recuperar totes les lectures desades. Els 6-7 dies i les 16 hores surten dels càlculs del programa, no d'una prova. Tampoc no s'ha comparat encara la temperatura amb un altre termòmetre.
+El 24-12-2026, amb la placa real: uns quants enviaments seguits, 11 minuts sense wifi, un reinici sense wifi i 25 minuts d'enviaments rebutjats a propòsit, amb els dos flaixos de la llum. Es van recuperar totes les lectures desades. Els 6-7 dies i les 16 hores surten dels càlculs del programa, no d'una prova. Tampoc no s'ha comparat encara la temperatura amb un altre termòmetre.
