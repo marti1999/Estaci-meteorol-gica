@@ -111,6 +111,11 @@ a{color:inherit;text-underline-offset:3px}
 .compass{width:52px;height:52px;margin:-2px -4px -30px 0}
 
 .metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vent{margin-top:30px}.vent .ins{margin-top:12px}.ins h4{margin:0;font-size:18px;line-height:1.3;font-weight:600}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;margin-top:20px}.hours div{display:grid;grid-template-rows:44px 20px 20px;align-items:end}
+.hours i{display:block;height:20%;border-radius:4px;background:var(--line)}.hours .l1 i{height:55%;background:color-mix(in srgb,var(--good) 38%,var(--panel))}.hours .l2 i{height:100%;background:var(--good)}
+.hours small{font-size:13px;line-height:20px;color:var(--soft);white-space:nowrap;width:0}.hours .t{color:var(--ink);font-weight:500}
+.moments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;margin:20px 0 0}.moments dt{color:var(--soft);font-weight:500}.moments dd{margin:0;color:var(--soft)}.moments b{display:block;color:var(--ink);font-size:20px;line-height:1.3;font-weight:600}
 #inBody .head{margin-top:28px}#inBody h3{margin-top:0}.intip{margin-top:22px}.intip:empty{display:none}
 .lock{display:grid;grid-template-columns:minmax(0,280px) auto;gap:6px 10px;justify-content:start;margin-top:18px}.lock label{grid-column:1/-1;font-weight:500}
 .lock input{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--yday);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -172,7 +177,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  .flow,.faq{grid-template-columns:1fr}.lane:not(.in) li:last-child{padding-bottom:0}.lane:not(.in) li:last-child::before,.lane:not(.in) li:last-child::after{display:none}.faq{gap:18px}.tech div{grid-template-columns:1fr}
  table{font-size:14px}#fixRows td+td{white-space:nowrap}#corregides :is(th,td){padding-inline:3px}
  .ins{grid-column:1/-1}.ins.top{grid-template-columns:30px 1fr}.ins.top .ic{width:30px;height:30px}.insights{gap:24px}
- .acts{grid-template-columns:1fr;gap:18px}.metrics,.recs{grid-template-columns:repeat(2,minmax(0,1fr))}.recs{gap:22px 18px}
+ .moments{grid-template-columns:1fr}.acts{grid-template-columns:1fr;gap:18px}.metrics,.recs{grid-template-columns:repeat(2,minmax(0,1fr))}.recs{gap:22px 18px}
  .met{padding:14px 14px 12px}.met .val{font-size:31px}.met .ver{font-size:15px;line-height:1.3}.met .val small{font-size:15px}
  .curios{gap:26px 18px}.chart{height:240px}.chart.short{height:130px}
  .fc li{grid-template-columns:78px 24px 34px minmax(40px,1fr) 34px;gap:10px;padding-block:9px}.fc .r{grid-column:1/3;grid-row:2;font-size:13px}.fc .r:empty{display:none}

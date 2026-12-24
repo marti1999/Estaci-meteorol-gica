@@ -10,13 +10,11 @@ const NOW = Date.parse('2026-12-23T09:00:00Z');
 const out = (cur = {}) => { const d = { station: cfg, ...demoData(cfg, NOW) }; Object.assign(d.current, cur); return buildContext(d, NOW); };
 const ctx = (temp, hum, cur) => In.indoorContext({ latest: { t: NOW / 1000 - 60, temp, hum }, points: [], daily: [] }, out(cur), NOW);
 
-test('els consells tenen en compte el que passa a fora', () => {
-  assert.match(In.indoorTip(ctx(27, 50, { temp: 22 })).title, /Obre les finestres/);
-  assert.match(In.indoorTip(ctx(27, 50, { temp: 22, rate: 2 })).title, /plou/);
-  assert.match(In.indoorTip(ctx(25, 50, { temp: 34 })).title, /Tanca/);
-  assert.match(In.indoorTip(ctx(20, 72, { temp: 6, hum: 70 })).title, /Ventila/);
+test('els avisos de dins no parlen de ventilar: d’això se n’encarrega ventilate.js', () => {
   assert.match(In.indoorTip(ctx(20, 72, { temp: 20, hum: 90 })).text, /deshumidificador/);
-  assert.match(In.indoorTip(ctx(21, 48, { temp: 10 })).title, /s’hi està bé/);
+  assert.equal(In.indoorTip(ctx(20, 72, { temp: 6, hum: 70 })), null);
+  assert.match(In.indoorTip(ctx(21, 25, { temp: 10 })).title, /molt sec/);
+  assert.equal(In.indoorTip(ctx(21, 48, { temp: 10 })), null);
 });
 test('sense dades fresques no es dona cap consell', () => {
   const c = In.indoorContext({ latest: { t: NOW / 1000 - 7200, temp: 27, hum: 50 }, points: [], daily: [] }, out(), NOW);

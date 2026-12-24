@@ -11,6 +11,7 @@ import { PRESSURE } from './calibrate.js';
 import { fetchForecast } from './forecast.js';
 import { icon, weatherIcon } from './icons.js';
 import * as In from './indoor.js';
+import * as V from './ventilate.js';
 import { setupMenu } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -57,7 +58,10 @@ function insights() {
 }
 
 function activities() {
-  const a = per ? [] : I.activities(ctx);
+  const a = per ? [] : I.activities(ctx), v = per ? null : vent;
+  // Amb les dades de dins, el consell de ventilar es fa amb la casa real i no amb una d'habitual.
+  const w = v && a.find((x) => x.icon === 'window');
+  if (w) Object.assign(w, { level: v.level, why: V.ventNow(v).title + '.' });
   $('moment').hidden = !a.length;
   $('activities').replaceChildren(...a.map((x) => h('li', x.level === 2 ? 'yes' : '', ico(x.icon), h('h3', '', x.name), h('p', '', h('b', '', `${x.label ?? [T`Ara no`, T`Regular`, T`Sí`][x.level]}.`), ` ${x.why}`))));
 }
@@ -318,7 +322,7 @@ function infoButton(key, name) {
   return b;
 }
 for (const n of document.querySelectorAll('[data-info]')) n.append(infoButton(n.dataset.info, n.textContent));
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.why, .chart')) hideTip(); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.why, .chart, .hours')) hideTip(); });
 let shown = null; // les barres que es veuen ara a l'historial
 for (const o of MORE) {
   const svg = el('svg', { class: 'chart', tabindex: 0, role: 'img' });
@@ -450,7 +454,7 @@ function howItWorks() {
 const IN_SERIES = [{ ...SERIES[0], names: [T`A dins`, T`A fora`] }, { ...SERIES[1], names: [T`A dins`, T`A fora`] }];
 const TOKEN = 'interior-token';
 const inSample = new URLSearchParams(location.search).get('interior') === 'exemple';
-let indoor = null, inCtx = null, inSeries = IN_SERIES[0];
+let indoor = null, inCtx = null, vent = null, inSeries = IN_SERIES[0];
 // Amb el navegador en mode privat estricte, localStorage pot fallar: llavors la contrasenya es demana cada cop.
 const token = {
   value: null,
@@ -465,9 +469,30 @@ function inShow(state, note) {
   $('inBody').hidden = state !== 'open';
   $('inNote').textContent = note;
 }
+/** Quan ventilar: què convé ara, les pròximes 24 hores i el millor i el pitjor moment. */
+function ventilate() {
+  vent = per || !inCtx ? null : V.ventilation(inCtx);
+  $('vent').hidden = !vent;
+  if (ctx) activities();
+  if (!vent) return;
+  const t = V.ventNow(vent), list = V.ventMoments(vent);
+  $('ventNow').className = `ins${vent.level === 2 ? ' good' : ''}`;
+  $('ventNow').replaceChildren(ico(t.icon), h('h4', '', t.title), h('p', '', t.text));
+  $('ventPlan').hidden = !list.length;
+  $('ventHours').setAttribute('aria-label', list.map((m) => `${m.name}: ${m.when}.`).join(' '));
+  $('ventHours').replaceChildren(...vent.hours.map((o, i) => {
+    const n = h('div', `l${o.level}`, h('i', ''), h('small', '', i % 3 ? '' : `${o.m / 60} h`), h('small', 't', i % 3 ? '' : deg(o.temp, 0)));
+    const show = () => { const q = n.getBoundingClientRect(); showTip(V.ventHour(o), q.left + q.width / 2, q.top); };
+    n.onpointerenter = n.onclick = show;
+    n.onpointerleave = (e) => { if (e.pointerType === 'mouse') hideTip(); };
+    return n;
+  }));
+  $('ventMoments').replaceChildren(...list.map((m) => h('div', m.kind, h('dt', '', m.name), h('dd', '', h('b', '', m.when), m.text))));
+}
 function renderIndoor() {
-  if (!indoor) return;
+  if (!indoor) { inCtx = null; ventilate(); return; }
   inCtx = In.indoorContext(indoor, ctx, inSample ? ctx.now : Date.now());
+  ventilate();
   if (per) { periodIndoor(); return; }
   $('inGraph').hidden = false;
   const { cur, diff } = inCtx;
@@ -506,7 +531,7 @@ async function loadIndoor() {
   try {
     const saved = token.get();
     const res = await fetch(`${data.indoorUrl}/v1/readings?sensor=interior&since=${since}`, { headers: saved ? { Authorization: `Bearer ${saved}` } : {}, signal: AbortSignal.timeout(20000) });
-    if (res.status === 401) { token.set(null); indoor = null; inShow('locked', T`Aquesta part és privada.`); return; }
+    if (res.status === 401) { token.set(null); indoor = null; renderIndoor(); inShow('locked', T`Aquesta part és privada.`); return; }
     if (!res.ok) throw new Error(`Interior: HTTP ${res.status}`);
     indoor = In.mergeIndoor(indoor, await res.json(), data.station.tz);
     renderIndoor();

@@ -93,6 +93,15 @@ Al lloc on és ara, el sensor queda a l'ombra a les tardes, i poc sol no vol dir
 - El sensor marca menys del que diu el model amb el sol baix, encara que no hi hagi ombra. `RESPONSE` ho corregeix; ve de les lectures de 2025 i 2026. Si es canvia el sensor, cal revisar-la.
 - Cada dia acabat porta `sky`: la part del sol esperat que va arribar a les franges bones. És el que fa servir el paisatge de «Tria dates». No facis servir `kwh` per saber si va fer sol, perquè inclou les hores d'ombra.
 
+## Quan ventilar
+
+`site/js/ventilate.js` compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Surt a «A casa» i, si s'ha entrat la contrasenya, també canvia el consell de «És bon moment per…». Es calcula al navegador: **el resultat surt de dades privades i no s'ha de publicar**.
+
+- **Dia fresc:** es tracta de renovar l'aire perdent poca calor. Guanyen les hores més càlides entre les 8 i les 22 h, i perden les més fredes. Es compara l'aigua que porta l'aire (g/m³), no el percentatge d'humitat.
+- **Dia de calor** (26° o més a fora, o a dins): es tracta de refrescar. Cal que a fora hi hagi 2° menys i que l'aire tingui menys energia (entalpia) que el de dins. Si és més fresc però més humit, amb l'aire condicionat engegat no surt a compte obrir.
+- Les hores que venen surten de la previsió, corregida amb la diferència que hi ha ara amb l'estació, que s'esvaeix en 6 hores.
+- No se sap si l'aire condicionat està engegat. Els llindars s'han provat amb els estius reals de fora i un interior suposat: cal revisar-los l'estiu del 2027, amb lectures de dins.
+
 ## Què no és al codi
 
 Si es perdés o es passés a un altre compte, caldria refer això a mà:

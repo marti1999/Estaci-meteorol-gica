@@ -7,6 +7,7 @@ import { T, setLang, missing } from '../site/js/i18n.js';
 import * as I from '../site/js/insights.js';
 import * as P from '../site/js/period.js';
 import * as In from '../site/js/indoor.js';
+import * as V from '../site/js/ventilate.js';
 import { onDay, since, until, num } from '../site/js/format.js';
 import { addDays } from '../site/js/meteo.js';
 import { demoData } from '../scripts/demo.mjs';
@@ -43,7 +44,7 @@ test('tots els textos tenen traducció, i no en sobra cap', () => {
 
 test('cap text en català s’escapa de la traducció', () => {
   // Una frase amb accents o apòstrof tipogràfic que no passa per T sortiria sempre en català.
-  for (const f of ['app', 'charts', 'icons', 'indoor', 'insights', 'meteo', 'period']) {
+  for (const f of ['app', 'charts', 'icons', 'indoor', 'insights', 'meteo', 'period', 'ventilate']) {
     const loose = literals(read(`js/${f}.js`)).filter((l) => !l.tagged && /[àèéíòóúïüç’]/i.test(l.key)).map((l) => l.key);
     assert.deepEqual(loose, [], f);
     // T és la funció de traduir: una variable amb el mateix nom la taparia.
@@ -64,6 +65,8 @@ test('conclusions, consells i curiositats en els tres idiomes', async () => {
       const c = I.buildContext(d, now), from = addDays(c.date, -1 - (i % 40)), q = P.buildPeriod(c, { from: i % 2 ? from : addDays(from, -20), to: from }, i % 40 ? [] : c.yesterday);
       const inside = In.indoorContext({ latest: { t: now / 1000 - (i % 5 ? 60 : 7200), temp: 14 + (i % 16), hum: 25 + (i % 50) }, points: [], daily: [{ d: c.date, tmin: 18, tmax: 21 }] }, c, now);
       text += JSON.stringify([I.headline(c), I.insights(c), I.activities(c), I.records(c), I.curiosities(c), I.verdicts(c), P.periodName(q), P.periodHeadline(q), P.periodRange(q), P.periodInsights(q), P.periodCuriosities(q), P.dayExtremes(q), In.indoorTip(inside), In.indoorNote(inside)]);
+      const vent = V.ventilation(inside);
+      if (vent) text += JSON.stringify([V.ventNow(vent), V.ventMoments(vent), vent.hours.map(V.ventHour)]);
     }
     assert.deepEqual([...missing], [], l);
     assert.doesNotMatch(text, /NaN|undefined|Infinity|\{\d\}/);
