@@ -662,7 +662,6 @@ export default {
   'Mitjana: a fora {0}, a dins {1}': 'Media: fuera {0}, dentro {1}',
   'Sense lectures de dins': 'Sin lecturas de dentro',
   'A dins i a fora': 'Dentro y fuera',
-  'A dins i a fora, mitjana de cada dia': 'Dentro y fuera, media de cada día',
   'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperatura y punto de rocío, dentro y fuera. Usa las flechas para recorrerlo.',
   'Temperatura a dins': 'Temperatura dentro',
   'Humitat a dins': 'Humedad dentro',
@@ -680,4 +679,8 @@ export default {
   'Si obres, l’aire de fora entra i s’escalfa fins a 20 °C: es queda al voltant del 37 %. La casa s’asseca.': 'Si abres, el aire de fuera entra y se calienta hasta 20 °C: se queda en torno al 37 %. La casa se seca.',
   '{0}, a les {1} h': '{0}, a las {1} h',
   'A dins i a fora, a les {0} h': 'Dentro y fuera, a las {0} h',
+  '{0} a {1} {2}': '{0} a {1} {2}',
+  '{0}, mínima i màxima de cada dia': '{0}, mínima y máxima de cada día',
+  'A dins i a fora, mínima i màxima de cada dia': 'Dentro y fuera, mínima y máxima de cada día',
+  '{0}: {1} i {2}. Fes servir les fletxes per recórrer-lo.': '{0}: {1} y {2}. Usa las flechas para recorrerlo.',
 };

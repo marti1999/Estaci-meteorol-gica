@@ -662,7 +662,6 @@ export default {
   'Mitjana: a fora {0}, a dins {1}': 'Average: {0} outside, {1} inside',
   'Sense lectures de dins': 'No indoor readings',
   'A dins i a fora': 'Indoors and outdoors',
-  'A dins i a fora, mitjana de cada dia': 'Indoors and outdoors, daily average',
   'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperature and dew point, indoors and outdoors. Use the arrow keys to move through it.',
   'Temperatura a dins': 'Indoor temperature',
   'Humitat a dins': 'Indoor humidity',
@@ -680,4 +679,8 @@ export default {
   'Si obres, l’aire de fora entra i s’escalfa fins a 20 °C: es queda al voltant del 37 %. La casa s’asseca.': 'If you open up, outside air comes in and warms to 20 °C: it ends up at around 37%. The house gets drier.',
   '{0}, a les {1} h': '{0}, at {1} h',
   'A dins i a fora, a les {0} h': 'Indoors and outdoors, at {0} h',
+  '{0} a {1} {2}': '{0} to {1} {2}',
+  '{0}, mínima i màxima de cada dia': '{0}, daily low and high',
+  'A dins i a fora, mínima i màxima de cada dia': 'Indoors and outdoors, daily low and high',
+  '{0}: {1} i {2}. Fes servir les fletxes per recórrer-lo.': '{0}: {1} and {2}. Use the arrow keys to move through it.',
 };

@@ -3,7 +3,7 @@ import { onDay, since, num, deg, clock, clockMs, dayShort, dayFull, dayLong, wee
 import { T, lang } from './i18n.js';
 import * as I from './insights.js';
 import * as P from './period.js';
-import { dayChart, indoorChart, pairHistory, sampleChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
+import { dayChart, indoorChart, pairHistory, sampleChart, bandChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
 import { previewSky } from './sky.js';
 import { mergeLive, fromCsv } from './readings.js';
@@ -176,7 +176,29 @@ function periodMetrics() {
 const DAILY_UNIT = { temp: T`°C, mitjana de cada dia`, hum: T`%, mitjana de cada dia`, wind: T`km/h, mitjana de cada dia`, press: T`hPa, mitjana de cada dia`, rain: T`mm acumulats`, solar: T`W/m², màxim de cada dia`, uv: T`UV, màxim de cada dia`, dew: T`°C, mitjana de cada dia` };
 // En períodes curts, la mitjana de cada dia amaga el que passa: es dibuixen unes quantes lectures al dia.
 // Les hores són les que més s'assemblen a la mínima, la màxima i la mitjana dels dies ja mesurats.
-const hoursFor = (n) => (n <= 10 ? [1, 7, 13, 19] : n <= 31 ? [7, 15] : null);
+const hoursFor = (n) => (n <= 10 ? [1, 7, 13, 19] : null);
+// Amb més dies, unes hores fixes fan dents de serra: es dibuixa la franja entre la mínima i la màxima de cada dia.
+const RANGE_KEYS = { temp: ['tmin', 'tmax'], hum: ['hmin', 'hmax'], press: ['pmin', 'pmax'], dew: ['dmin', 'dmax'] };
+/** [mín, màx] de cada un dels `n` dies des de `from`; null als dies sense dades. */
+function dayRanges(rows, from, n, [lo, hi]) {
+  const by = new Map(rows.map((r) => [r.d, r]));
+  return Array.from({ length: n }, (_, i) => { const r = by.get(addDays(from, i)); return r && isNum(r[lo]) && isNum(r[hi]) ? [r[lo], r[hi]] : null; });
+}
+const dayTicks = (svg, from, n) => { const k = Math.min(svg.parentElement.clientWidth < 500 ? 3 : 6, n); return [...new Set(Array.from({ length: k }, (_, i) => Math.round((i * (n - 1)) / (k - 1))))].map((i) => [i, dayShort(addDays(from, i))]); };
+const rangeText = (d, unit) => (d ? T`${num(d[0])} a ${num(d[1])} ${unit}` : '–');
+/** Comparació de dos períodes llargs, amb la mínima i la màxima de cada dia. */
+function rangeCompare(rows, prevRows) {
+  const p = per, s = series, svg = $('dayChart'), keys = RANGE_KEYS[s.key];
+  const a = dayRanges(rows, p.from, p.n, keys), b = dayRanges(prevRows, p.before.from, p.n, keys);
+  const names = [T`Aquestes dates`, T`Període anterior`];
+  $('unit').textContent = T`${s.unit}, mínima i màxima de cada dia`; $('dotKey').hidden = true;
+  $('keyBox').hidden = !b.some(Boolean);
+  bandChart(svg, {
+    n: p.n, ticks: dayTicks(svg, p.from, p.n), bands: [{ color: 'var(--yday)', days: b }, { color: 'var(--today)', days: a }],
+    tip: (i) => `${names[0]}, ${dayShort(addDays(p.from, i))}: ${rangeText(a[i], s.unit)}\n${names[1]}, ${dayShort(addDays(p.before.from, i))}: ${rangeText(b[i], s.unit)}`,
+    about: T`${s.name}: ${names[0].toLowerCase()} i ${names[1].toLowerCase()}. Fes servir les fletxes per recórrer-lo.`,
+  });
+}
 const SAMPLED = ['temp', 'hum', 'wind', 'press', 'dew']; // la pluja i el sol s'entenen millor per dies
 const hourList = (hours) => T`${hours.slice(0, -1).join(', ')} i ${hours.at(-1)}`;
 /** Les lectures de cada dia a les hores triades: la mitjana de mitja hora abans i mitja després. */
@@ -220,6 +242,8 @@ function periodChart() {
     dayChart($('dayChart'), per.points, per.prevPoints, series, names);
   } else if (hoursFor(n) && SAMPLED.includes(series.key)) {
     sampledCompare(hoursFor(n), loadPoints);
+  } else if (!hoursFor(n) && RANGE_KEYS[series.key]) {
+    rangeCompare(per.rows, per.prev);
   } else {
     $('unit').textContent = DAILY_UNIT[series.key]; $('dotKey').hidden = true;
     const B = P.dailySeries(per.prev, before.from, series.key).filter(([i]) => i < n);
@@ -238,18 +262,14 @@ async function indoorDay() {
   else if (p.single) {
     [a, b] = await Promise.all([p.from, p.before.from].map((d) => indoorPoints(d).catch((e) => { console.warn(e); return []; })));
     if (per !== p || series !== s) return; // mentrestant s'ha triat una altra cosa
-  } else if (!hours) {
-    const daily = (r) => In.indoorDays(inCtx.daily, r.from, r.to).rows.map((q) => ({ d: q.d, tavg: q.tavg, hum: q.havg }));
-    a = P.dailySeries(daily(p), p.from, s.key);
-    b = P.dailySeries(daily(p.before), p.before.from, s.key).filter(([i]) => i < p.n);
   }
   $('dayTitle').textContent = !p ? T`Avui comparat amb ahir` : p.single ? T`Comparat amb el dia anterior` : T`Comparat amb el període anterior`;
   $('keyA').textContent = names[0]; $('keyB').textContent = !p || p.single ? names[1] : P.periodName(p.before);
   $('keyBox').hidden = !b?.length; $('dotKey').hidden = true;
   if (hours) { sampledCompare(hours, async (d) => withDew(await indoorPoints(d))); return; }
-  $('unit').textContent = single ? s.unit : DAILY_UNIT[s.key];
-  if (single) dayChart(svg, a, b, s, names);
-  else spanChart(svg, a, b, p.n, s, names, (i) => dayShort(addDays(p.from, i)), (i) => capital(dayLong(addDays(p.from, i))));
+  if (!single) { rangeCompare(In.indoorDays(inCtx.daily, p.from, p.to).rows, In.indoorDays(inCtx.daily, p.before.from, p.before.to).rows); return; }
+  $('unit').textContent = s.unit;
+  dayChart(svg, a, b, s, names);
 }
 
 /** Títols, seccions i barra que canvien entre el directe i les dates triades. */
@@ -593,16 +613,25 @@ async function periodInChart() {
     options = { ...sampleAxis($('inChart'), p.from, p.n, hours), tol: 0, about: T`Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.` };
     heading = T`A dins i a fora, a les ${hourList(hours)} h`;
   } else {
-    const at = (r) => ({ ...r, m: daysBetween(p.from, r.d) });
-    inside = inRows.map(at); outside = p.rows.map((r) => at({ d: r.d, temp: r.tavg, dew: r.dew }));
-    const n = p.n, k = Math.min($('inChart').parentElement.clientWidth < 500 ? 3 : 6, n);
-    options = { max: n - 1, slots: Array.from({ length: n }, (_, i) => i), tol: 0, gap: 1, title: (i) => capital(dayLong(addDays(p.from, i))),
-      ticks: [...new Set(Array.from({ length: k }, (_, i) => Math.round((i * (n - 1)) / (k - 1))))].map((i) => [i, dayShort(addDays(p.from, i))]),
-      about: T`Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.` };
+    const from = p.from, n = p.n, svg = $('inChart');
+    const inDays = dayRanges(rows, from, n, RANGE_KEYS.temp), outDays = dayRanges(p.rows, from, n, RANGE_KEYS.temp);
+    const line = (list) => { const by = new Map(list.map((r) => [r.d, r.dew])); return Array.from({ length: n }, (_, i) => by.get(addDays(from, i)) ?? null); };
+    const inDew = line(inRows), outDew = line(p.rows);
+    $('inGraph').hidden = false;
+    $('inGraphTitle').textContent = T`A dins i a fora, mínima i màxima de cada dia`;
+    inKey(mean(inRows.map((q) => q.temp)), mean(inRows.map((q) => q.dew)), p.sum.tavg, p.sum.dew);
+    const day = (d, dew) => `${rangeText(d, '°C')}, ${T`Punt de rosada`.toLowerCase()} ${deg(dew)}`;
+    bandChart(svg, {
+      n, ticks: dayTicks(svg, from, n), bands: [{ color: 'var(--yday)', days: outDays }, { color: 'var(--today)', days: inDays }],
+      lines: [{ color: 'var(--yday)', values: outDew }, { color: 'var(--today)', values: inDew }],
+      tip: (i) => `${capital(dayLong(addDays(from, i)))}\n${T`A dins`}: ${day(inDays[i], inDew[i])}\n${T`A fora`}: ${day(outDays[i], outDew[i])}`,
+      about: T`Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.`,
+    });
+    return;
   }
   $('inGraph').hidden = !inside.length;
   if (!inside.length) return;
-  $('inGraphTitle').textContent = heading ?? (p.single ? T`A dins i a fora` : T`A dins i a fora, mitjana de cada dia`);
+  $('inGraphTitle').textContent = heading ?? T`A dins i a fora`;
   inKey(mean(inside.map((q) => q.temp)), mean(inside.map((q) => q.dew)), p.sum.tavg, p.sum.dew);
   indoorChart($('inChart'), inside, outside, options);
 }

@@ -316,6 +316,45 @@ export function sampleChart(svg, A, B, { s, names, max, ticks, slots, gap, title
   lineChart(svg, { A, B, s, names, max, ticks, slots, tol: 0, gap, title, about: T`${names[0].toLowerCase()} i ${names[1].toLowerCase()}` });
 }
 
+/** La mínima i la màxima de cada dia com una franja per sèrie, i línies puntejades opcionals.
+    `bands`: [{color, days: [[mín, màx] o null]}]; `lines`: [{color, values}]; `tip(i)` és el text del dia i. */
+export function bandChart(svg, { n, bands, lines = [], ticks: marks, tip: describe, about: label }) {
+  clear(svg);
+  const values = [...bands.flatMap((o) => o.days.flatMap((d) => d ?? [])), ...lines.flatMap((o) => o.values)].filter(isNum);
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !values.length) { empty(svg); return; }
+  const L = 44, R = 12, above = 10, b = 26;
+  const ticks = niceTicks(Math.min(...values), Math.max(...values, Math.min(...values) + 1));
+  const x = (i) => L + ((i + 0.5) / n) * (W - L - R);
+  const y = (v) => above + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - above - b);
+  axis(svg, ticks, y, W, L, 1);
+  for (const [i, text] of marks) svg.append(el('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' }, text));
+  for (const o of bands) {
+    let run = [];
+    const close = () => {
+      if (run.length === 1) { // un dia sol no fa franja: una ratlla de la mínima a la màxima
+        const [i, [lo, hi]] = run[0];
+        svg.append(el('path', { d: `M${x(i)} ${y(hi)}V${y(lo)}`, stroke: o.color, 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      } else if (run.length) {
+        const edge = (k) => run.map(([i, d]) => `${x(i).toFixed(1)} ${y(d[k]).toFixed(1)}`);
+        svg.append(el('path', { d: `M${edge(1).join('L')}L${edge(0).reverse().join('L')}Z`, fill: o.color, opacity: 0.18 }),
+          ...[0, 1].map((k) => el('path', { d: `M${edge(k).join('L')}`, fill: 'none', stroke: o.color, 'stroke-width': 2, 'stroke-linejoin': 'round' })));
+      }
+      run = [];
+    };
+    o.days.forEach((d, i) => { if (d && d.every(isNum)) run.push([i, d]); else close(); });
+    close();
+  }
+  for (const o of lines) svg.append(el('path', { d: path(o.values.map((v, i) => [i, v]), x, y, 1), fill: 'none', stroke: o.color, 'stroke-width': 3, 'stroke-dasharray': '0.1 6', 'stroke-linecap': 'round' }));
+  svg.setAttribute('aria-label', label);
+  const hair = el('line', { y1: above, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
+  svg.append(hair);
+  interact(svg, n, x, describe, (i) => {
+    if (i === null) hair.setAttribute('visibility', 'hidden');
+    else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); }
+  });
+}
+
 /** Temperatura mitjana de cada barra de l'historial, a dins (`inT`) i a fora (`outT`). */
 export function pairHistory(svg, bars, o, pick) {
   clear(svg);
