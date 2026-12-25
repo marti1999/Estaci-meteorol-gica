@@ -86,10 +86,22 @@
         <span>Punt de rosada</span><span class="in"><i class="dots"></i><em id="kDewIn"></em></span><span><i class="dots"></i><em id="kDewOut"></em></span>
       </div>
       <p class="legend"><span>El punt de rosada diu quanta aigua porta l’aire: com més alt, més humit.</span></p>
-      <p id="inDryness" class="lead"></p>
       <svg id="inChart" class="chart" tabindex="0" role="img"></svg></div>
       <div id="vent" class="vent" hidden>
-        <h3>Quan ventilar</h3>
+        <h3>Quan ventilar <button type="button" class="why" id="airBtn" aria-expanded="false" aria-controls="airInfo" aria-label="Què volen dir les humitats"><span data-icon="info"></span></button></h3>
+        <div id="airInfo" class="airinfo" hidden>
+          <dl>
+            <div><dt>Humitat absoluta</dt><dd>Els grams d’aigua que porta un metre cúbic d’aire.</dd></div>
+            <div><dt>Humitat relativa</dt><dd>El %: quant d’aigua porta l’aire comparat amb la màxima que hi cabria a aquella temperatura. L’aire calent n’admet molta més que el fred.</dd></div>
+            <div><dt>Punt de rosada</dt><dd>La temperatura a què s’hauria de refredar l’aire perquè comencés a condensar. Depèn de l’aigua que porta, i no de si ara fa més fred o més calor.</dd></div>
+          </dl>
+          <h4>Com es relacionen</h4>
+          <p>Si escalfes aire sense posar-hi aigua, el punt de rosada no canvia i la humitat relativa baixa. Per comparar dins i fora, mira el punt de rosada o la humitat absoluta, no el %.</p>
+          <h4>Un exemple d’hivern</h4>
+          <p>Fora: 5 °C i 90 %. Sembla molt humit, però són uns 6 g d’aigua per metre cúbic, amb un punt de rosada de 3,5 °C.</p>
+          <p>A dins: 20 °C i 50 %. Sembla més sec, però són uns 9 g, amb un punt de rosada de 9 °C.</p>
+          <p>Si obres, l’aire de fora entra i s’escalfa fins a 20 °C: es queda al voltant del 37 %. La casa s’asseca.</p>
+        </div>
         <article id="ventNow" class="ins"></article>
         <div id="ventPlan"><div id="ventHours" class="hours" role="img"></div>
         <p class="legend"><span>Pròximes 24 hores. Com més alta és la barra, millor moment per obrir.</span></p></div>

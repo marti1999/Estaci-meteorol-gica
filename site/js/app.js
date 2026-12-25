@@ -519,10 +519,6 @@ function inChart() {
   indoorChart($('inChart'), withDew(inCtx.today), ctx.today);
   const now = dewPoint(inCtx.cur.temp, inCtx.cur.hum), out = ctx.cur.dew;
   inKey(inCtx.cur.temp, now, ctx.cur.temp, out);
-  $('inDryness').textContent = inCtx.stale || ctx.stale || !isNum(now) || !isNum(out) ? ''
-    : now - out >= 1 ? T`Ara l’aire de fora és més sec: ventilar traurà humitat de casa.`
-      : out - now >= 1 ? T`Ara l’aire de fora és més humit: ventilar ficarà humitat a casa.`
-        : T`Ara a dins i a fora l’aire té la mateixa humitat, més o menys.`;
 }
 const inDays = new Map();
 /** Lectures de dins d'un dia. Avui i ahir ja hi són; la resta es demana al servei quan cal. */
@@ -562,7 +558,6 @@ async function periodInChart() {
   $('inGraph').hidden = !inside.length;
   if (!inside.length) return;
   $('inGraphTitle').textContent = p.single ? T`A dins i a fora` : T`A dins i a fora, mitjana de cada dia`;
-  $('inDryness').textContent = '';
   inKey(mean(inside.map((q) => q.temp)), mean(inside.map((q) => q.dew)), p.sum.tavg, p.sum.dew);
   indoorChart($('inChart'), inside, outside, options);
 }
@@ -572,6 +567,14 @@ function inShow(state, note) {
   $('inBody').hidden = state !== 'open';
   $('inNote').textContent = note;
 }
+/** Què farà l'aire de fora amb la humitat de casa, comparant els punts de rosada. */
+function dryness() {
+  const now = dewPoint(inCtx.cur?.temp, inCtx.cur?.hum), out = ctx.cur.dew;
+  if (inCtx.stale || ctx.stale || !isNum(now) || !isNum(out)) return '';
+  return now - out >= 1 ? T`Ara l’aire de fora és més sec: ventilar traurà humitat de casa.`
+    : out - now >= 1 ? T`Ara l’aire de fora és més humit: ventilar ficarà humitat a casa.`
+      : T`Ara a dins i a fora l’aire té la mateixa humitat, més o menys.`;
+}
 /** Quan ventilar: què convé ara, les pròximes 24 hores i el millor i el pitjor moment. */
 function ventilate() {
   vent = per || !inCtx ? null : V.ventilation(inCtx);
@@ -579,7 +582,8 @@ function ventilate() {
   if (!vent) return;
   const t = V.ventNow(vent), list = V.ventMoments(vent);
   $('ventNow').className = `ins${vent.level === 2 ? ' good' : ''}`;
-  $('ventNow').replaceChildren(ico(t.icon), h('h4', '', t.title), h('p', '', t.text));
+  const dry = dryness();
+  $('ventNow').replaceChildren(ico(t.icon), h('h4', '', t.title), h('p', '', t.text), ...(dry ? [h('p', '', dry)] : []));
   $('ventPlan').hidden = !list.length;
   $('ventHours').setAttribute('aria-label', list.map((m) => `${m.name}: ${m.when}.`).join(' '));
   $('ventHours').replaceChildren(...vent.hours.map((o, i) => {
@@ -790,10 +794,11 @@ for (const b of document.querySelectorAll('[data-open]')) {
   b.onclick = () => { hideTip(); b.setAttribute('aria-expanded', section.classList.toggle('open')); syncMenu(); };
   // En captura, perquè el primer toc en una targeta la desplegui en lloc d'anar al gràfic.
   section.addEventListener('click', (e) => {
-    if (section.classList.contains('open') || !e.target.closest('.metrics, .vent, #recs')) return;
+    if (section.classList.contains('open') || !e.target.closest('.metrics, .vent, #recs') || e.target.closest('.why, .airinfo')) return;
     e.preventDefault(); e.stopPropagation(); b.click();
   }, true);
 }
+$('airBtn').onclick = () => { $('airInfo').hidden = !$('airInfo').hidden; $('airBtn').setAttribute('aria-expanded', !$('airInfo').hidden); };
 $('insMore').onclick = () => $('insMore').setAttribute('aria-expanded', $('insights').classList.toggle('all'));
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
