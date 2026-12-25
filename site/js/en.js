@@ -678,4 +678,6 @@ export default {
   'Fora: 5 °C i 90 %. Sembla molt humit, però són uns 6 g d’aigua per metre cúbic, amb un punt de rosada de 3,5 °C.': 'Outside: 5 °C and 90%. It sounds very humid, but that is only about 6 g of water per cubic metre, with a dew point of 3.5 °C.',
   'A dins: 20 °C i 50 %. Sembla més sec, però són uns 9 g, amb un punt de rosada de 9 °C.': 'Inside: 20 °C and 50%. It sounds drier, but that is about 9 g, with a dew point of 9 °C.',
   'Si obres, l’aire de fora entra i s’escalfa fins a 20 °C: es queda al voltant del 37 %. La casa s’asseca.': 'If you open up, outside air comes in and warms to 20 °C: it ends up at around 37%. The house gets drier.',
+  '{0}, a les {1} h': '{0}, at {1} h',
+  'A dins i a fora, a les {0} h': 'Indoors and outdoors, at {0} h',
 };

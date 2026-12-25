@@ -678,4 +678,6 @@ export default {
   'Fora: 5 °C i 90 %. Sembla molt humit, però són uns 6 g d’aigua per metre cúbic, amb un punt de rosada de 3,5 °C.': 'Fuera: 5 °C y 90 %. Parece muy húmedo, pero son unos 6 g de agua por metro cúbico, con un punto de rocío de 3,5 °C.',
   'A dins: 20 °C i 50 %. Sembla més sec, però són uns 9 g, amb un punt de rosada de 9 °C.': 'Dentro: 20 °C y 50 %. Parece más seco, pero son unos 9 g, con un punto de rocío de 9 °C.',
   'Si obres, l’aire de fora entra i s’escalfa fins a 20 °C: es queda al voltant del 37 %. La casa s’asseca.': 'Si abres, el aire de fuera entra y se calienta hasta 20 °C: se queda en torno al 37 %. La casa se seca.',
+  '{0}, a les {1} h': '{0}, a las {1} h',
+  'A dins i a fora, a les {0} h': 'Dentro y fuera, a las {0} h',
 };

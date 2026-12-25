@@ -311,6 +311,11 @@ export function indoorChart(svg, inside, outside, o = {}) {
   });
 }
 
+/** Unes quantes lectures de cada dia, comparades amb un altre període. Cada punt és [minuts des del primer dia, valor]. */
+export function sampleChart(svg, A, B, { s, names, max, ticks, slots, gap, title }) {
+  lineChart(svg, { A, B, s, names, max, ticks, slots, tol: 0, gap, title, about: T`${names[0].toLowerCase()} i ${names[1].toLowerCase()}` });
+}
+
 /** Temperatura mitjana de cada barra de l'historial, a dins (`inT`) i a fora (`outT`). */
 export function pairHistory(svg, bars, o, pick) {
   clear(svg);
