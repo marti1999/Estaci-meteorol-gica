@@ -664,4 +664,6 @@ export default {
   'A dins i a fora': 'Indoors and outdoors',
   'A dins i a fora, mitjana de cada dia': 'Indoors and outdoors, daily average',
   'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperature and dew point, indoors and outdoors. Use the arrow keys to move through it.',
+  'Temperatura a dins': 'Indoor temperature',
+  'Humitat a dins': 'Indoor humidity',
 };

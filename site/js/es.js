@@ -664,4 +664,6 @@ export default {
   'A dins i a fora': 'Dentro y fuera',
   'A dins i a fora, mitjana de cada dia': 'Dentro y fuera, media de cada día',
   'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperatura y punto de rocío, dentro y fuera. Usa las flechas para recorrerlo.',
+  'Temperatura a dins': 'Temperatura dentro',
+  'Humitat a dins': 'Humedad dentro',
 };

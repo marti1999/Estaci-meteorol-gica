@@ -155,7 +155,7 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). La línia no té desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - A primera vista, poc (Martí, 25-12-2026). «Ara mateix», «A casa» i «Rècords» són `.mini`: només els valors fins que es toquen o es prem «Més detalls». Pròxims dies, Lectures corregides, Dades curioses i Com està muntat són `.fold`, plegades. A l'historial, temperatura i pluja es poden plegar (`.sub`), obertes d'entrada. El bloc «És bon moment per…» es va treure.
 - A «A casa», dins i fora van en un sol gràfic en °C (Martí, 25-12-2026): temperatura en línia contínua, punt de rosada puntejat, i una llegenda en graella amb els valors d’ara. La humitat en % no es dibuixa: barrejar % i graus en un gràfic era un caos. Amb «Tria dates» surt el mateix gràfic (un dia sencer, demanat amb `?day=` al Worker, o la mitjana de cada dia).
-- «Ara mateix» comença per la temperatura de fora i no porta punt de rosada; «Quan ventilar» desplegat només porta el gràfic (Martí, 25-12-2026). A l'historial, «Més dades» té «Temperatura a fora i a dins».
+- «Ara mateix» comença per la temperatura de fora i no porta punt de rosada; «Quan ventilar» desplegat només porta el gràfic (Martí, 25-12-2026). A l'historial, «Més dades» té «Temperatura a fora i a dins». Les targetes d'«A casa», desplegades, porten a «Avui comparat amb ahir», que té «Temperatura a dins» i «Humitat a dins».
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.
 
 ## Pendent (24-12-2026)

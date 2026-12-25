@@ -21,6 +21,9 @@ const SERIES = [
   { key: 'press', name: T`Pressió`, unit: 'hPa' }, { key: 'rain', name: T`Pluja`, unit: 'mm', zero: true }, { key: 'solar', name: T`Sol`, unit: 'W/m²', zero: true, min: 100 },
   { key: 'uv', name: T`Índex UV`, unit: 'UV', zero: true, min: 3 }, { key: 'dew', name: T`Punt de rosada`, unit: '°C' },
 ];
+// Les de dins surten al mateix gràfic comparat, quan hi ha dades de la placa.
+const IN_SERIES = [{ id: 'in-temp', key: 'temp', name: T`Temperatura a dins`, unit: '°C', indoor: true }, { id: 'in-hum', key: 'hum', name: T`Humitat a dins`, unit: '%', indoor: true }];
+const ALL_SERIES = [...SERIES, ...IN_SERIES];
 const RANGES = [[30, T`30 dies`], [90, T`90 dies`], [365, T`1 any`], [Infinity, T`Tot`]];
 let data, ctx, series = SERIES[0], range = 30;
 let period = null, per = null; // dates triades i el seu resum; sense dates, la pàgina és en directe
@@ -64,7 +67,7 @@ function compass(dir) {
 }
 /** Tria la mesura de la comparació i hi porta la pàgina. */
 function showSeries(key) {
-  const i = SERIES.findIndex((s) => s.key === key), pill = $('series').children[i];
+  const i = ALL_SERIES.findIndex((s) => (s.id ?? s.key) === key), pill = $('series').children[i];
   pill.click();
   pill.focus({ preventScroll: true });
   $('grafic').scrollIntoView();
@@ -77,8 +80,8 @@ function opener(label, key) {
   return b;
 }
 const CHART_OF = { solar: 'uv' }; // la targeta de l'índex UV té el sol a la miniatura
-/** Targetes d'una mesura. Amb `opens`, porten al gràfic comparat. */
-const metric = (points, gap, opens) => (label, value, unit, verdict, key, zero, extra) => h('div', opens ? 'met link' : 'met', h('div', 'lab', opens ? opener(label, CHART_OF[key] ?? key) : h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(points, key, zero, gap));
+/** Targetes d'una mesura. Amb `opens`, porten al gràfic comparat; si és un text, és el prefix de la sèrie ('in-' per a dins). */
+const metric = (points, gap, opens) => (label, value, unit, verdict, key, zero, extra) => h('div', opens ? 'met link' : 'met', h('div', 'lab', opens ? opener(label, typeof opens === 'string' ? opens + key : CHART_OF[key] ?? key) : h('span', '', label), extra), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(points, key, zero, gap));
 function metrics() {
   if (per) { periodMetrics(); return; }
   const { cur, today } = ctx, v = I.verdicts(ctx);
@@ -104,6 +107,9 @@ function pills(box, items, current, pick) {
 // El vent canvia a cada lectura: sense mitjana, les dues línies són només dents de serra.
 const dayUnit = (s) => (s.key === 'rain' ? T`mm acumulats` : s.smooth ? T`${s.unit}, mitjana de ${s.smooth} minuts` : s.unit);
 function day() {
+  if (series.indoor && !inCtx) { $('series').firstChild.click(); return; }
+  $('grafic').classList.toggle('indoor', !!series.indoor);
+  if (series.indoor) { indoorDay(); return; }
   if (per) { periodChart(); return; }
   $('dayTitle').textContent = T`Avui comparat amb ahir`; $('keyA').textContent = T`Avui`; $('keyB').textContent = T`Ahir`; $('keyBox').hidden = false;
   $('unit').textContent = dayUnit(series); $('dotKey').hidden = !series.smooth; dayChart($('dayChart'), ctx.today, ctx.yesterday, series);
@@ -183,6 +189,29 @@ function periodChart() {
     const B = P.dailySeries(per.prev, before.from, series.key).filter(([i]) => i < n);
     spanChart($('dayChart'), P.dailySeries(per.rows, from, series.key), B, n, series, names, (i) => dayShort(addDays(from, i)), (i) => capital(dayLong(addDays(from, i))));
   }
+}
+
+/** El mateix gràfic comparat amb les lectures de dins. */
+async function indoorDay() {
+  const p = per, s = series, svg = $('dayChart');
+  const single = !p || p.single;
+  const names = !p ? [T`Avui`, T`Ahir`] : p.single ? [dayShort(p.from), dayShort(p.before.from)] : [T`Aquestes dates`, T`Període anterior`];
+  let a, b;
+  if (!p) [a, b] = [inCtx.today, inCtx.yesterday];
+  else if (p.single) {
+    [a, b] = await Promise.all([p.from, p.before.from].map((d) => indoorPoints(d).catch((e) => { console.warn(e); return []; })));
+    if (per !== p || series !== s) return; // mentrestant s'ha triat una altra cosa
+  } else {
+    const daily = (r) => In.indoorDays(inCtx.daily, r.from, r.to).rows.map((q) => ({ d: q.d, tavg: q.tavg, hum: q.havg }));
+    a = P.dailySeries(daily(p), p.from, s.key);
+    b = P.dailySeries(daily(p.before), p.before.from, s.key).filter(([i]) => i < p.n);
+  }
+  $('dayTitle').textContent = !p ? T`Avui comparat amb ahir` : p.single ? T`Comparat amb el dia anterior` : T`Comparat amb el període anterior`;
+  $('keyA').textContent = names[0]; $('keyB').textContent = !p || p.single ? names[1] : P.periodName(p.before);
+  $('keyBox').hidden = !b.length; $('dotKey').hidden = true;
+  $('unit').textContent = single ? s.unit : DAILY_UNIT[s.key];
+  if (single) dayChart(svg, a, b, s, names);
+  else spanChart(svg, a, b, p.n, s, names, (i) => dayShort(addDays(p.from, i)), (i) => capital(dayLong(addDays(p.from, i))));
 }
 
 /** Títols, seccions i barra que canvien entre el directe i les dates triades. */
@@ -568,19 +597,21 @@ function indoorPeek() {
   $('heroInTemp').textContent = cur ? deg(cur.temp) : '';
 }
 function renderIndoor() {
-  if (!indoor) { inCtx = null; indoorPeek(); ventilate(); return; }
+  for (const [i] of IN_SERIES.entries()) $('series').children[SERIES.length + i].hidden = !indoor;
+  if (!indoor) { inCtx = null; indoorPeek(); ventilate(); if (series.indoor) day(); return; }
   inCtx = In.indoorContext(indoor, ctx, inSample ? ctx.now : Date.now());
   indoorPeek();
   $('interior').classList.toggle('stale', inCtx.stale);
   ventilate();
   homeHistory();
+  if (series.indoor) day();
   if (per) { periodIndoor(); return; }
   const { cur, diff } = inCtx;
   inShow(cur ? 'open' : 'empty', In.indoorNote(inCtx));
   if (!cur) return;
   const t = In.indoorTip(inCtx);
   $('inTip').replaceChildren(...(t ? [ico(t.icon), h('h3', '', t.title), h('p', '', t.text)] : []));
-  const card = (label, value, unit, verdict, key) => h('div', 'met', h('div', 'lab', h('span', '', label)), h('p', 'val', value, h('small', '', unit)), h('p', 'ver', verdict), spark(inCtx.today, key));
+  const card = metric(inCtx.today, undefined, 'in-');
   $('inMetrics').replaceChildren(
     card(T`Temperatura`, num(cur.temp), '°C', `${In.tempVerdict(cur.temp)}${isNum(diff) && Math.abs(diff) >= 0.5 ? `. ${num(Math.abs(diff))}° ${diff > 0 ? T`més que a fora` : T`menys que a fora`}` : ''}`, 'temp'),
     card(T`Humitat`, num(cur.hum, 0), '%', In.humVerdict(cur.hum), 'hum'),
@@ -595,7 +626,7 @@ function periodIndoor() {
   $('inTip').replaceChildren();
   if (!days) return;
   const pts = rows.map((r) => ({ temp: r.tavg, hum: r.havg, m: (daysBetween(per.from, r.d) / Math.max(1, per.n - 1)) * 1440 }));
-  const card = metric(pts, (1440 / Math.max(1, per.n - 1)) * 1.5);
+  const card = metric(pts, (1440 / Math.max(1, per.n - 1)) * 1.5, 'in-');
   const r = In.indoorSummary(rows);
   $('inMetrics').replaceChildren(
     card(T`Temperatura mitjana`, num(r.tavg), '°C', T`Entre ${deg(r.tmin)} i ${deg(r.tmax)}`, 'temp'),
@@ -699,7 +730,8 @@ async function refresh() {
 }
 
 for (const n of document.querySelectorAll('[data-icon]')) n.append(ico(n.dataset.icon));
-pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
+pills($('series'), ALL_SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
+for (const [i] of IN_SERIES.entries()) $('series').children[SERIES.length + i].hidden = true;
 pills($('ranges'), RANGES, range, (r) => { range = r; zoom = []; if (ctx) history(); });
 $('pickOpen').onclick = $('pickName').onclick = () => { if (ctx) openPicker(); };
 $('pickPrev').onclick = () => setPeriod(P.shift(period, -1));
