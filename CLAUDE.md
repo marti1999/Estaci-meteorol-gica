@@ -154,6 +154,7 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - La capçalera té parallax a tot arreu, més suau a l'ordinador (velocitats `--v` a `site/styles.css`). Amb «reduir moviment» activat al sistema (a Windows, «Efectes d'animació» desactivat) no es mou res, i és expressament.
 - Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). La línia no té desplegables. Una secció nova només necessita l'enllaç a `#menu`.
 - A primera vista, poc (Martí, 25-12-2026). «Ara mateix», «A casa» i «Rècords» són `.mini`: només els valors fins que es toquen o es prem «Més detalls». Pròxims dies, Lectures corregides, Dades curioses i Com està muntat són `.fold`, plegades. A l'historial, temperatura i pluja es poden plegar (`.sub`), obertes d'entrada. El bloc «És bon moment per…» es va treure.
+- A «A casa», dins i fora es comparen en dos gràfics alineats, temperatura i punt de rosada, amb una línia per costat (Martí, 25-12-2026: quatre línies en un gràfic eren un caos). La humitat en % només surt com a valor.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.
 
 ## Pendent (24-12-2026)

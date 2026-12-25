@@ -88,8 +88,13 @@
       </div>
       <button type="button" class="moreins" data-open="interior" aria-expanded="false" aria-controls="interior"><span class="m">Més detalls</span><span class="l">Menys detalls</span></button>
       <div id="inGraph"><h3>Avui, a dins i a fora</h3>
-      <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span><span><i class="k solid"></i>Temperatura, °C</span><span><i class="k dash"></i>Humitat, % (eix dret)</span></p>
-      <svg id="inChart" class="chart" tabindex="0" role="img"></svg></div>
+      <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span></p>
+      <h4>Temperatura, °C</h4>
+      <svg id="inChart" class="chart mid" tabindex="0" role="img"></svg>
+      <h4>Humitat real de l’aire (punt de rosada), °C</h4>
+      <p class="legend"><span>Com més amunt, més aigua porta l’aire.</span><span><i class="k shade"></i>Fora més sec que a dins</span></p>
+      <p id="inDryness" class="lead"></p>
+      <svg id="inDew" class="chart short" tabindex="0" role="img"></svg></div>
     </div>
   </section>
   <section class="wrap sec" id="grafic">

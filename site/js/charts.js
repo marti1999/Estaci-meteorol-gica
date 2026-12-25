@@ -283,37 +283,41 @@ export function spark(points, key, zero, gap = 45) {
   return svg;
 }
 
-/** A dins i a fora en un sol gràfic: la temperatura amb línia contínua i la humitat, a l'eix dret, discontínua. */
-export function indoorChart(svg, inside, outside) {
+/** A dins i a fora, una sola mesura per gràfic. Amb `shade`, es pinta l'espai quan la línia de fora va per sota. */
+export function indoorChart(svg, inside, outside, { key, name, shade = false }) {
   clear(svg);
-  const sides = [{ pts: outside, name: T`A fora`, color: 'var(--yday)', width: 2 }, { pts: inside, name: T`A dins`, color: 'var(--today)', width: 2.5 }];
-  const all = (k) => sides.flatMap((o) => o.pts.map((p) => p[k])).filter(isNum);
-  const W = svg.clientWidth, H = svg.clientHeight, temps = all('temp'), hums = all('hum');
-  if (!W || !temps.length) { svg.setAttribute('aria-label', T`Gràfic sense dades`); svg.append(el('text', { x: 0, y: 30 }, T`No hi ha dades per a aquest gràfic.`)); return; }
-  const L = 34, R = 40, above = 24, b = 26;
-  const ticks = niceTicks(Math.min(...temps), Math.max(...temps, Math.min(...temps) + 1));
-  let right = hums.length ? alignedTicks(Math.min(...hums), Math.max(...hums, Math.min(...hums) + 1), ticks.length) : null;
-  // La humitat no passa mai del 100 %: si l'eix se'n va més amunt, es desplaça tot cap avall.
-  if (right?.at(-1) > 100) right = right.map((v) => v - (right.at(-1) - 100));
+  const sides = [{ pts: outside, color: 'var(--yday)', width: 2 }, { pts: inside, color: 'var(--today)', width: 2.5 }];
+  const values = sides.flatMap((o) => o.pts.map((p) => p[key])).filter(isNum);
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !values.length) { svg.setAttribute('aria-label', T`Gràfic sense dades`); svg.append(el('text', { x: 0, y: 30 }, T`No hi ha dades per a aquest gràfic.`)); return; }
+  // Els mateixos marges als dos gràfics, perquè les hores quedin alineades.
+  const L = 34, R = 12, above = 10, b = 26;
+  const ticks = niceTicks(Math.min(...values), Math.max(...values, Math.min(...values) + 1), H < 180 ? 3 : 4);
   const x = (m) => L + (m / 1440) * (W - L - R);
-  const scale = (t) => (v) => above + (1 - (v - t[0]) / (t.at(-1) - t[0])) * (H - above - b);
-  const y = scale(ticks), yh = right && scale(right);
-  for (const [i, v] of ticks.entries()) {
-    svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, `${num(v, 0)}°`));
-    if (right) svg.append(el('text', { x: W - R + 6, y: y(v) + 4 }, `${num(right[i], 0)}%`));
-  }
+  const y = (v) => above + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - above - b);
+  axis(svg, ticks, y, W, L, 1);
   for (const h of [0, 6, 12, 18, 24]) svg.append(el('text', { x: x(h * 60), y: H - 6, 'text-anchor': h === 24 ? 'end' : 'middle' }, T`${h} h`));
-  for (const o of sides) {
-    const line = (k, at, extra) => svg.append(el('path', { d: path(o.pts.map((p) => [p.m, p[k]]), x, at, 45), fill: 'none', stroke: o.color, 'stroke-width': o.width, 'stroke-linejoin': 'round', ...extra }));
-    if (right) line('hum', yh, { 'stroke-dasharray': '5 4', 'stroke-width': 1.8 });
-    line('temp', y);
+  const near = (pts, m) => pts.reduce((p, q) => (isNum(q[key]) && Math.abs(q.m - m) <= 10 && (!p || Math.abs(q.m - m) < Math.abs(p.m - m)) ? q : p), null);
+  if (shade) {
+    let run = [], d = '';
+    const close = () => {
+      if (run.length > 1) d += `M${run.map(([m, i]) => `${x(m).toFixed(1)} ${y(i).toFixed(1)}`).join('L')}L${[...run].reverse().map(([m, , o]) => `${x(m).toFixed(1)} ${y(o).toFixed(1)}`).join('L')}Z`;
+      run = [];
+    };
+    for (const p of inside) {
+      const o = isNum(p[key]) ? near(outside, p.m) : null;
+      if (!o || o[key] >= p[key] || (run.length && p.m - run.at(-1)[0] > 45)) close();
+      if (o && o[key] < p[key]) run.push([p.m, p[key], o[key]]);
+    }
+    close();
+    if (d) svg.append(el('path', { d, fill: 'var(--good)', opacity: 0.16 }));
   }
-  svg.setAttribute('aria-label', T`Temperatura i humitat d’avui, a dins i a fora. Fes servir les fletxes per recórrer-lo.`);
+  for (const o of sides) svg.append(el('path', { d: path(o.pts.map((p) => [p.m, p[key]]), x, y, 45), fill: 'none', stroke: o.color, 'stroke-width': o.width, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  svg.setAttribute('aria-label', T`${name}, a dins i a fora. Fes servir les fletxes per recórrer-lo.`);
   const hair = el('line', { y1: above, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
   svg.append(hair);
-  const near = (pts, m) => pts.reduce((p, q) => (Math.abs(q.m - m) <= 10 && (!p || Math.abs(q.m - m) < Math.abs(p.m - m)) ? q : p), null);
-  const read = (o, m) => { const p = near(o.pts, m); return `${o.name}: ${p && isNum(p.temp) ? `${num(p.temp)} °C` : '–'}, ${p && isNum(p.hum) ? `${num(p.hum, 0)} %` : '–'}`; };
-  interact(svg, 97, (i) => x(i * 15), (i) => `${clock(i * 15)}\n${read(sides[1], i * 15)}\n${read(sides[0], i * 15)}`, (i) => {
+  const read = (pts, m) => { const p = near(pts, m); return p ? `${num(p[key])} °C` : '–'; };
+  interact(svg, 97, (i) => x(i * 15), (i) => `${clock(i * 15)}\n${T`A dins`}: ${read(inside, i * 15)}\n${T`A fora`}: ${read(outside, i * 15)}`, (i) => {
     if (i === null) hair.setAttribute('visibility', 'hidden');
     else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(i * 15)); hair.setAttribute('x2', x(i * 15)); }
   });

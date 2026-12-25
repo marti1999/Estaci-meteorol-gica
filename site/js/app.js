@@ -1,4 +1,4 @@
-import { isNum, addDays, windPoint, windName, daysBetween } from './meteo.js';
+import { isNum, addDays, dewPoint, windPoint, windName, daysBetween } from './meteo.js';
 import { onDay, since, num, deg, clock, clockMs, dayShort, dayFull, dayLong, weekday, capital, plural } from './format.js';
 import { T, lang } from './i18n.js';
 import * as I from './insights.js';
@@ -452,7 +452,16 @@ const token = {
   set(v) { this.value = v; try { if (v) localStorage.setItem(TOKEN, v); else localStorage.removeItem(TOKEN); } catch { /* queda a la memòria */ } },
 };
 
-function inChart() { indoorChart($('inChart'), inCtx.today, ctx.today); }
+function inChart() {
+  const inside = inCtx.today.map((p) => ({ ...p, dew: dewPoint(p.temp, p.hum) }));
+  indoorChart($('inChart'), inside, ctx.today, { key: 'temp', name: T`Temperatura` });
+  indoorChart($('inDew'), inside, ctx.today, { key: 'dew', name: T`Punt de rosada`, shade: true });
+  const now = dewPoint(inCtx.cur.temp, inCtx.cur.hum), out = ctx.cur.dew;
+  $('inDryness').textContent = inCtx.stale || ctx.stale || !isNum(now) || !isNum(out) ? ''
+    : now - out >= 1 ? T`Ara l’aire de fora és més sec: ventilar traurà humitat de casa.`
+      : out - now >= 1 ? T`Ara l’aire de fora és més humit: ventilar ficarà humitat a casa.`
+        : T`Ara a dins i a fora l’aire té la mateixa humitat, més o menys.`;
+}
 function inShow(state, note) {
   $('interior').hidden = $('navIndoor').hidden = false;
   $('inForm').hidden = state !== 'locked';
