@@ -10,7 +10,7 @@ export const PRESSURE = [
   { d: '2025-07-09', m: 1190, add: 1.9 },
   { d: '2025-08-24', m: 812, add: 6 },
   { d: '2025-12-21', m: 877, add: 3.7 },
-  { d: '2026-12-24', m: 707, add: -8.1 },
+  { d: '2026-12-24', m: 700, add: -8.1 },
 ];
 
 /** Rep lectures originals i en torna còpies amb la pressió ajustada. No s'ha d'aplicar dues vegades. */

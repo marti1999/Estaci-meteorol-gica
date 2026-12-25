@@ -77,7 +77,7 @@ La consola calcula la pressió relativa sumant una diferència fixa a l'absoluta
 | 9-7-2025, 19:50 (dues lectures) | +1,9 hPa |
 | 24-8-2025, 13:32 | +6,0 hPa |
 | 21-12-2025, 14:37 | +3,7 hPa |
-| 24-12-2026, a partir de les 11:45 aprox. | −8,1 hPa |
+| 24-12-2026, a partir de les 11:40 aprox. | −8,1 hPa |
 
 - Surt de comparar totes les lectures amb la pressió al nivell del mar d'ICON-EU i IFS (Open-Meteo). Marge: uns 0,4 hPa.
 - `data/raw/` continua amb els valors originals, també després de la revisió setmanal. `calibrate` s'aplica un sol cop, abans de `clean.js`.
