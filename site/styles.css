@@ -181,7 +181,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
 .moreins[aria-expanded=false] .l,.moreins[aria-expanded=true] .m{display:none}
 /* Seccions resumides: d'entrada només els valors, i la resta amb «Més detalls» o tocant-los. */
 .mini .moreins{margin:8px 0 -10px}
-.mini:not(.open) :is(.met .ver,.met .spark,.compass,.obre .ic,#recSince,.intip p,.vent h3,.vent .ins p,#ventPlan){display:none}
+.mini:not(.open) :is(.met .ver,.met .spark,.compass,.obre .ic,#recSince,.intip p,.vent .ins p,#ventPlan){display:none}
 .mini:not(.open) :is(.metrics,#recs){cursor:pointer}
 .mini:not(.open) .metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:16px}.mini:not(.open) .metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mini:not(.open) .met{padding:10px 12px;border-radius:12px}.mini:not(.open) .met .lab{font-size:14px;line-height:1.25}.mini:not(.open) .met .val{font-size:26px;margin-top:auto}.mini:not(.open) .met .val small{font-size:14px;margin-left:3px}
