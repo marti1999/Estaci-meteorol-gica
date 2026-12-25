@@ -35,7 +35,8 @@
     <div class="topline"><strong id="place">Lliçà de Vall</strong><span id="updated" role="status">Carregant…</span><div class="idioma" id="lang"><button type="button" id="langOpen" aria-label="Idioma" aria-expanded="false" aria-controls="langList"><span id="langNow" translate="no">CA</span></button><div id="langList" class="idiomes" translate="no" hidden><button type="button" value="ca" lang="ca">Català</button><button type="button" value="es" lang="es">Español</button><button type="button" value="en" lang="en">English</button></div></div></div>
     <p id="demo" class="demo" hidden>Dades d’exemple: encara no són les de l’estació</p>
     <div class="now">
-      <p class="temp" id="temp" aria-label="Temperatura actual">–</p>
+      <div class="temps"><p class="temp" id="temp" aria-label="Temperatura actual">–</p>
+      <a id="heroIn" class="heroin" href="#interior" hidden><span>A dins</span><b id="heroInTemp"></b></a></div>
       <h1 id="headline">El temps ara mateix</h1>
       <p id="range" class="range"></p>
     </div>
@@ -62,9 +63,11 @@
   </form>
 </dialog>
 <main>
-  <section class="wrap sec" id="conclusions"><h2 id="insTitle">Què has de saber</h2><div id="insights" class="insights"></div></section>
-  <section class="wrap sec" id="ara"><h2 id="metTitle">Ara mateix</h2><div id="metrics" class="metrics"></div></section>
-  <section class="wrap sec" id="interior" hidden>
+  <section class="wrap sec" id="conclusions"><h2 id="insTitle">Què has de saber</h2><div id="insights" class="insights"></div>
+    <button type="button" id="insMore" class="moreins" aria-expanded="false" aria-controls="insights"><span class="m">Més conclusions</span><span class="l">Menys conclusions</span></button></section>
+  <section class="wrap sec mini" id="ara"><h2 id="metTitle">Ara mateix</h2><div id="metrics" class="metrics"></div>
+    <button type="button" class="moreins" data-open="ara" aria-expanded="false" aria-controls="ara"><span class="m">Més detalls</span><span class="l">Menys detalls</span></button></section>
+  <section class="wrap sec mini" id="interior" hidden>
     <h2>A casa</h2>
     <p id="inDemo" class="demo" hidden>Dades simulades: la placa encara no està connectada</p>
     <p id="inNote" class="lead" role="status"></p>
@@ -83,8 +86,9 @@
         <p class="legend"><span>Pròximes 24 hores. Com més alta és la barra, millor moment per obrir.</span></p></div>
         <dl id="ventMoments" class="moments"></dl>
       </div>
-      <div id="inGraph"><div class="head"><h3>Avui, a dins i a fora</h3><div class="pills" id="inSeries" role="group" aria-label="Mesura de l’interior"></div></div>
-      <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span><span id="inUnit"></span></p>
+      <button type="button" class="moreins" data-open="interior" aria-expanded="false" aria-controls="interior"><span class="m">Més detalls</span><span class="l">Menys detalls</span></button>
+      <div id="inGraph"><h3>Avui, a dins i a fora</h3>
+      <p class="legend"><span><i class="k a"></i>A dins</span><span><i class="k b"></i>A fora</span><span><i class="k solid"></i>Temperatura, °C</span><span><i class="k dash"></i>Humitat, % (eix dret)</span></p>
       <svg id="inChart" class="chart" tabindex="0" role="img"></svg></div>
     </div>
   </section>
@@ -95,30 +99,37 @@
     <p id="fixToday" class="lead" hidden></p>
     <svg id="dayChart" class="chart" tabindex="0" role="img"></svg>
   </section>
-  <section class="wrap sec" id="previsio"><h2>Pròxims dies</h2><ol id="forecast" class="fc"></ol></section>
-  <section class="wrap sec" id="moment"><h2>És bon moment per…</h2><ul id="activities" class="acts"></ul></section>
+  <section class="wrap sec fold" id="previsio"><details><summary><h2>Pròxims dies</h2></summary>
+    <ol id="forecast" class="fc"></ol>
+  </details></section>
   <section class="wrap sec" id="historial">
     <div class="head"><h2>Historial</h2><div class="pills" id="ranges" role="group" aria-label="Període"></div></div>
     <div id="crumbs" class="crumbs" role="group" aria-label="Ampliació"></div>
     <p id="histSummary" class="lead" aria-live="polite"></p>
-    <h3 data-info="temp">Temperatura mínima i màxima, °C</h3>
+    <details class="sub" open><summary><h3 data-info="temp">Temperatura mínima i màxima, °C</h3></summary>
     <p class="legend"><span><i class="k box"></i>De mínima a màxima</span><span id="wickKey"><i class="k wick"></i>Sensació tèrmica, si és més extrema</span><span id="normKey"><i class="k norm"></i>Normal 1991–2020</span></p>
     <p id="wickNone" class="legend" hidden>En aquest període la sensació tèrmica no surt de les barres: no ha fet ni prou vent amb fred ni prou xafogor.</p>
     <svg id="tempHist" class="chart" tabindex="0" role="img"></svg>
-    <h3 data-info="rain">Pluja i intensitat</h3>
+    </details>
+    <details class="sub" open><summary><h3 data-info="rain">Pluja i intensitat</h3></summary>
     <p class="legend"><span><i class="k box" style="background:var(--rain)"></i>Pluja, mm</span><span><i class="k point" style="background:var(--today)"></i>Intensitat màxima, mm/h (eix dret)</span></p>
     <svg id="rainHist" class="chart short" tabindex="0" role="img"></svg>
+    </details>
     <h3>Més dades</h3>
     <div id="histMore" class="more"></div>
     <details><summary>Veure-ho en una taula</summary><div class="tbl"><table><thead><tr><th scope="col" id="histCol">Dia</th><th scope="col">Mín.</th><th scope="col">Màx.</th><th scope="col">Pluja</th><th scope="col">Humitat</th><th scope="col">Rosada</th><th scope="col">Vent</th><th scope="col">Ratxa</th><th scope="col">Direcció</th><th scope="col">Pressió</th><th scope="col">Sol</th><th scope="col">UV</th></tr></thead><tbody id="histRows"></tbody></table></div></details>
   </section>
-  <section class="wrap sec" id="records"><h2 id="recTitle">Rècords de l’estació</h2><p id="recSince" class="lead"></p><dl id="recs" class="recs"></dl></section>
-  <section class="wrap sec" id="corregides" hidden><h2>Lectures corregides</h2><p id="fixSummary" class="lead"></p>
+  <section class="wrap sec mini" id="records"><h2 id="recTitle">Rècords de l’estació</h2><p id="recSince" class="lead"></p><dl id="recs" class="recs"></dl>
+    <button type="button" class="moreins" data-open="records" aria-expanded="false" aria-controls="records"><span class="m">Més detalls</span><span class="l">Menys detalls</span></button></section>
+  <section class="wrap sec fold" id="corregides" hidden><details><summary><h2>Lectures corregides</h2></summary>
+    <p id="fixSummary" class="lead"></p>
     <p id="fixPress" class="lead">Fins al 24 de desembre de 2026, la consola de l’estació no tenia ben ajustada la pressió. A les lectures d’abans s’hi ha aplicat una correcció fixa per a cada període.</p>
-    <details><summary>Veure què s’ha corregit</summary><div class="tbl"><table><thead><tr><th scope="col">Quan</th><th scope="col">Mesura</th><th scope="col">Rebut</th><th scope="col">Corregit</th></tr></thead><tbody id="fixRows"></tbody></table></div></details></section>
-  <section class="band deep" id="curiositats"><div class="wrap"><h2>Dades curioses</h2><div id="curios" class="curios"></div></div></section>
-  <section class="wrap sec" id="muntatge">
-    <h2>Com està muntat</h2>
+    <details><summary>Veure què s’ha corregit</summary><div class="tbl"><table><thead><tr><th scope="col">Quan</th><th scope="col">Mesura</th><th scope="col">Rebut</th><th scope="col">Corregit</th></tr></thead><tbody id="fixRows"></tbody></table></div></details>
+  </details></section>
+  <section class="wrap sec fold" id="curiositats"><details><summary><h2>Dades curioses</h2></summary>
+    <div class="deep curbox"><div id="curios" class="curios"></div></div>
+  </details></section>
+  <section class="wrap sec fold" id="muntatge"><details><summary><h2>Com està muntat</h2></summary>
     <p class="lead">Cada lectura fa un viatge des del sensor fins a la teva pantalla. Tot passa sol, sense cap ordinador engegat a casa.</p>
     <div class="flow">
       <div class="lane">
@@ -158,7 +169,7 @@
       <div><dt>On es desen les dades</dt><dd>Fitxers CSV per a fora, base de dades SQL per a dins</dd></div>
       <div><dt>Previsió i clima</dt><dd>Open-Meteo</dd></div>
     </dl>
-  </section>
+  </details></section>
 </main>
 <footer class="wrap foot"><p>Lectures de l’estació <a id="stLink" href="https://www.wunderground.com/dashboard/pws/ILLIDE13">ILLIDE13</a> a Weather Underground, actualitzades cada 12 minuts, més o menys. Previsió i clima de referència d’<a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p><p>Les conclusions es calculen automàticament i són orientatives. Per a avisos oficials, consulta el <a href="https://www.meteo.cat/">Servei Meteorològic de Catalunya</a>.</p></footer>
 <div id="tip" class="tip" hidden></div>

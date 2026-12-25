@@ -64,7 +64,7 @@ test('conclusions, consells i curiositats en els tres idiomes', async () => {
       if (i % 9 === 0) d.current.rate = 3;
       const c = I.buildContext(d, now), from = addDays(c.date, -1 - (i % 40)), q = P.buildPeriod(c, { from: i % 2 ? from : addDays(from, -20), to: from }, i % 40 ? [] : c.yesterday);
       const inside = In.indoorContext({ latest: { t: now / 1000 - (i % 5 ? 60 : 7200), temp: 14 + (i % 16), hum: 25 + (i % 50) }, points: [], daily: [{ d: c.date, tmin: 18, tmax: 21 }] }, c, now);
-      text += JSON.stringify([I.headline(c), I.insights(c), I.activities(c), I.records(c), I.curiosities(c), I.verdicts(c), P.periodName(q), P.periodHeadline(q), P.periodRange(q), P.periodInsights(q), P.periodCuriosities(q), P.dayExtremes(q), In.indoorTip(inside), In.indoorNote(inside)]);
+      text += JSON.stringify([I.headline(c), I.insights(c), I.records(c), I.curiosities(c), I.verdicts(c), P.periodName(q), P.periodHeadline(q), P.periodRange(q), P.periodInsights(q), P.periodCuriosities(q), P.dayExtremes(q), In.indoorTip(inside), In.indoorNote(inside)]);
       const vent = V.ventilation(inside);
       if (vent) text += JSON.stringify([V.ventNow(vent), V.ventMoments(vent), vent.hours.map(V.ventHour)]);
     }

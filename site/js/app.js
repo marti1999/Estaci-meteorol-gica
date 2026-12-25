@@ -3,7 +3,7 @@ import { onDay, since, num, deg, clock, clockMs, dayShort, dayFull, dayLong, wee
 import { T, lang } from './i18n.js';
 import * as I from './insights.js';
 import * as P from './period.js';
-import { dayChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
+import { dayChart, indoorChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
 import { previewSky } from './sky.js';
 import { mergeLive, fromCsv } from './readings.js';
@@ -55,15 +55,6 @@ function insights() {
   const all = (per ? P.periodInsights(per) : I.insights(ctx)).slice(0, 7);
   $('insights').replaceChildren(...(all.length ? all.map((x, i) => h('article', `ins ${x.tone}${i ? '' : ' top'}`, ico(x.icon), h('h3', '', x.title), h('p', '', x.text)))
     : [h('p', 'empty', per ? T`No hi ha lectures d’aquestes dates.` : T`Tot tranquil: ara mateix no hi ha res destacable.`)]));
-}
-
-function activities() {
-  const a = per ? [] : I.activities(ctx), v = per ? null : vent;
-  // Amb les dades de dins, el consell de ventilar es fa amb la casa real i no amb una d'habitual.
-  const w = v && a.find((x) => x.icon === 'window');
-  if (w) Object.assign(w, { level: v.level, why: V.ventNow(v).title + '.' });
-  $('moment').hidden = !a.length;
-  $('activities').replaceChildren(...a.map((x) => h('li', x.level === 2 ? 'yes' : '', ico(x.icon), h('h3', '', x.name), h('p', '', h('b', '', `${x.label ?? [T`Ara no`, T`Regular`, T`Sí`][x.level]}.`), ` ${x.why}`))));
 }
 
 function compass(dir) {
@@ -451,10 +442,9 @@ function howItWorks() {
   $('howFix').textContent = fixes ? T`De moment n’ha corregit ${num(fixes, 0)}.` : '';
 }
 
-const IN_SERIES = [{ ...SERIES[0], names: [T`A dins`, T`A fora`] }, { ...SERIES[1], names: [T`A dins`, T`A fora`] }];
 const TOKEN = 'interior-token';
 const inSample = new URLSearchParams(location.search).get('interior') === 'exemple';
-let indoor = null, inCtx = null, vent = null, inSeries = IN_SERIES[0];
+let indoor = null, inCtx = null, vent = null;
 // Amb el navegador en mode privat estricte, localStorage pot fallar: llavors la contrasenya es demana cada cop.
 const token = {
   value: null,
@@ -462,7 +452,7 @@ const token = {
   set(v) { this.value = v; try { if (v) localStorage.setItem(TOKEN, v); else localStorage.removeItem(TOKEN); } catch { /* queda a la memòria */ } },
 };
 
-function inChart() { $('inUnit').textContent = inSeries.unit; dayChart($('inChart'), inCtx.today, ctx.today, inSeries); }
+function inChart() { indoorChart($('inChart'), inCtx.today, ctx.today); }
 function inShow(state, note) {
   $('interior').hidden = $('navIndoor').hidden = false;
   $('inForm').hidden = state !== 'locked';
@@ -473,7 +463,6 @@ function inShow(state, note) {
 function ventilate() {
   vent = per || !inCtx ? null : V.ventilation(inCtx);
   $('vent').hidden = !vent;
-  if (ctx) activities();
   if (!vent) return;
   const t = V.ventNow(vent), list = V.ventMoments(vent);
   $('ventNow').className = `ins${vent.level === 2 ? ' good' : ''}`;
@@ -489,9 +478,17 @@ function ventilate() {
   }));
   $('ventMoments').replaceChildren(...list.map((m) => h('div', m.kind, h('dt', '', m.name), h('dd', '', h('b', '', m.when), m.text))));
 }
+/** La temperatura de dins, en petit a la capçalera. Només en directe i si és recent. */
+function indoorPeek() {
+  const cur = !per && inCtx && !inCtx.stale && isNum(inCtx.cur?.temp) ? inCtx.cur : null;
+  $('heroIn').hidden = !cur;
+  $('heroInTemp').textContent = cur ? deg(cur.temp) : '';
+}
 function renderIndoor() {
-  if (!indoor) { inCtx = null; ventilate(); return; }
+  if (!indoor) { inCtx = null; indoorPeek(); ventilate(); return; }
   inCtx = In.indoorContext(indoor, ctx, inSample ? ctx.now : Date.now());
+  indoorPeek();
+  $('interior').classList.toggle('stale', inCtx.stale);
   ventilate();
   if (per) { periodIndoor(); return; }
   $('inGraph').hidden = false;
@@ -571,7 +568,7 @@ async function paint() {
   }
   document.documentElement.classList.remove('busy');
   per = next;
-  modeUi(); hero(); insights(); activities(); metrics(); forecast(); records(); corrections(); curios(); howItWorks(); draw(); renderIndoor();
+  modeUi(); hero(); insights(); metrics(); forecast(); records(); corrections(); curios(); howItWorks(); draw(); renderIndoor();
 }
 let fromUrl = true;
 function render() {
@@ -620,7 +617,6 @@ async function refresh() {
 
 for (const n of document.querySelectorAll('[data-icon]')) n.append(ico(n.dataset.icon));
 pills($('series'), SERIES.map((s) => [s, s.name]), series, (s) => { series = s; if (ctx) day(); });
-pills($('inSeries'), IN_SERIES.map((s) => [s, s.name]), inSeries, (s) => { inSeries = s; if (inCtx) inChart(); });
 pills($('ranges'), RANGES, range, (r) => { range = r; zoom = []; if (ctx) history(); });
 $('pickOpen').onclick = $('pickName').onclick = () => { if (ctx) openPicker(); };
 $('pickPrev').onclick = () => setPeriod(P.shift(period, -1));
@@ -665,6 +661,25 @@ document.addEventListener('pointerdown', (e) => { if (!$('lang').contains(e.targ
 // Si el menú falla, les dades s'han de veure igualment.
 let syncMenu = () => {};
 try { syncMenu = setupMenu(); } catch (e) { console.error(e); }
+// Seccions plegades. Els gràfics no es poden mesurar mentre no es veuen: es dibuixen en obrir-les.
+function openFold(section) { const box = section?.querySelector(':scope > details'); if (box) box.open = true; }
+for (const box of document.querySelectorAll('.fold > details')) {
+  box.addEventListener('toggle', () => { hideTip(); syncMenu(); });
+}
+document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a) openFold($(a.hash.slice(1))); });
+if (location.hash) openFold($(location.hash.slice(1)));
+for (const box of document.querySelectorAll('details.sub')) box.addEventListener('toggle', () => { hideTip(); if (box.open && ctx) history(); });
+// Seccions resumides: «Més detalls», o tocar els valors, ho ensenya tot.
+for (const b of document.querySelectorAll('[data-open]')) {
+  const section = $(b.dataset.open);
+  b.onclick = () => { hideTip(); b.setAttribute('aria-expanded', section.classList.toggle('open')); syncMenu(); };
+  // En captura, perquè el primer toc en una targeta la desplegui en lloc d'anar al gràfic.
+  section.addEventListener('click', (e) => {
+    if (section.classList.contains('open') || !e.target.closest('.metrics, .vent, #recs')) return;
+    e.preventDefault(); e.stopPropagation(); b.click();
+  }, true);
+}
+$('insMore').onclick = () => $('insMore').setAttribute('aria-expanded', $('insights').classList.toggle('all'));
 let width = innerWidth, timer;
 addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => ctx && draw(), 120); });
 addEventListener('scroll', hideTip, { passive: true });

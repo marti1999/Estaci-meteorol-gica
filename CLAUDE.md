@@ -95,7 +95,7 @@ Al lloc on és ara, el sensor queda a l'ombra a les tardes, i poc sol no vol dir
 
 ## Quan ventilar
 
-`site/js/ventilate.js` compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Surt a «A casa» i també canvia el consell de «És bon moment per…». Es calcula al navegador.
+`site/js/ventilate.js` compara l'aire de dins amb el de fora, ara i a les pròximes 24 hores. Surt a «A casa». Es calcula al navegador.
 
 - **Dia fresc:** es tracta de renovar l'aire perdent poca calor. Guanyen les hores més càlides entre les 8 i les 22 h, i perden les més fredes. Es compara l'aigua que porta l'aire (g/m³), no el percentatge d'humitat.
 - **Dia de calor** (26° o més a fora, o a dins): es tracta de refrescar. Cal que a fora hi hagi 2° menys i que l'aire tingui menys energia (entalpia) que el de dins. Si és més fresc però més humit, amb l'aire condicionat engegat no surt a compte obrir.
@@ -152,7 +152,8 @@ La web tria l'idioma sola: primer `?idioma=es` a l'adreça, després el que s'ha
 - El fons de la capçalera és el temps real. Les animacions han de ser només CSS amb `transform` i `opacity`, sense vídeo ni bucles de JavaScript, i s'aturen quan no es veuen. L'única excepció són les ràfegues de vent (`stroke-dashoffset`, a partir de 12 km/h), triades per Martí: tres línies juntes que fan un rínxol, i no ratlles rectes i ràpides. El cel de base surt de l'hora i el temps s'hi afegeix a part, de manera que tot es pot combinar (`site/js/sky.js`). Prova-ho amb `?cel=` i una hora (`dia`, `baix`, `crepuscle`, `nit`) més els temps que vulguis (`nuvols`, `tapat`, `pluja`, `tempesta`, `boira`, `neu`, `vent`): `?cel=nit+pluja+vent`.
 - Al cel, l'estació mana sobre la previsió: la pluja només surt si la mesura, la tempesta si a més la previsió en dona, i la boira si l'aire és molt humit. Els núvols surten del sensor de sol i, quan el sol és baix, és de nit o el sensor té ombra, de la previsió (vegeu «Sol i ombra»).
 - La capçalera té parallax a tot arreu, més suau a l'ordinador (velocitats `--v` a `site/styles.css`). Amb «reduir moviment» activat al sistema (a Windows, «Efectes d'animació» desactivat) no es mou res, i és expressament.
-- Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). Sense desplegables. Una secció nova només necessita l'enllaç a `#menu`.
+- Al mòbil, en entrar mana el paisatge i les seccions són una sola línia (una graella amb totes no va agradar: ocupava mitja pantalla). En baixar, la mateixa línia es queda a dalt i es desplaça sola fins a la secció actual (`site/js/menu.js`). La línia no té desplegables. Una secció nova només necessita l'enllaç a `#menu`.
+- A primera vista, poc (Martí, 25-12-2026). «Ara mateix», «A casa» i «Rècords» són `.mini`: només els valors fins que es toquen o es prem «Més detalls». Pròxims dies, Lectures corregides, Dades curioses i Com està muntat són `.fold`, plegades. A l'historial, temperatura i pluja es poden plegar (`.sub`), obertes d'entrada. El bloc «És bon moment per…» es va treure.
 - Prova la secció interior sense placa amb `?interior=exemple#interior`.
 
 ## Pendent (24-12-2026)

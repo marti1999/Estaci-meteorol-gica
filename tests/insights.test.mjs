@@ -30,7 +30,7 @@ test('física bàsica', () => {
 test('totes les hores de l’any produeixen text vàlid', () => {
   for (let i = 0; i < 366 * 3; i++) {
     const c = make(() => {}, NOW + i * 8.3 * 36e5);
-    const s = JSON.stringify([I.headline(c), I.insights(c), I.activities(c), I.records(c), I.curiosities(c), I.verdicts(c)]);
+    const s = JSON.stringify([I.headline(c), I.insights(c), I.records(c), I.curiosities(c), I.verdicts(c)]);
     assert.doesNotMatch(s, /NaN|undefined|null|Infinity/, s);
   }
 });
@@ -41,28 +41,17 @@ test('sensors que falten no trenquen res', () => {
 test('estació apagada', () => {
   for (const f of [(d) => { d.current = null; d.points = []; }, (d) => { d.current.epoch -= 5 * 3600; }]) {
     const c = make(f);
-    assert.equal(I.insights(c)[0].title, 'L’estació no respon'); assert.equal(I.activities(c).length, 0);
+    assert.equal(I.insights(c)[0].title, 'L’estació no respon');
   }
 });
 test('pluja, ratxa seca i glaçada', () => {
   const rain = make((d) => { d.current.rate = 4; d.current.rain = 6; });
-  assert.equal(I.insights(rain)[0].title, 'Ara plou'); assert.equal(I.activities(rain)[0].level, 0);
+  assert.equal(I.insights(rain)[0].title, 'Ara plou');
   assert.equal(I.dryStreak(make()).days, 8);
   const gap = make((d) => { d.daily = d.daily.filter((x) => x.d !== '2026-12-20'); });
   assert.deepEqual(I.dryStreak(gap), { days: 2, open: true });
   const frost = make((d) => { d.forecast.daily[1].tmin = -2; });
   assert.ok(I.insights(frost).some((x) => x.title === 'Risc de glaçada'));
-});
-test('mirar les estrelles', () => {
-  const sky = (cloud, now, f = () => {}) => I.stargazing(make((d) => { d.forecast.hourly.forEach((h) => { h.cloud = typeof cloud === 'function' ? cloud(h) : cloud; }); f(d); }, Date.parse(now)));
-  const NEW = '2026-12-09T12:00:00Z', FULL = '2026-12-23T19:00:00Z';
-  assert.equal(sky(5, NEW).level, 2); assert.equal(sky(5, NEW).label, 'Aquesta nit, sí');
-  assert.match(sky(5, FULL).why, /lluna/); assert.equal(sky(95, NEW).level, 0);
-  assert.match(sky((h) => (h.m === 22 * 60 ? 10 : 90), NEW).why, /cap a les 22 h/);
-  assert.equal(sky(5, '2026-12-09T02:00:00Z').label, 'Sí');
-  assert.equal(sky(null, NEW).level, 2, 'sense núvols per hores, val el codi del dia');
-  assert.equal(sky(5, NEW, (d) => { d.forecast.hourly.forEach((h) => { h.rain = 1; h.prob = 80; }); }).level, 0);
-  assert.equal(sky(5, NEW, (d) => { d.forecast = null; }), null);
 });
 test('conversió de l’API de Weather Underground', () => {
   const metric = { temp: 6.7, windChill: 5, heatIndex: 6.7, dewpt: 0.8, windSpeed: 0.5, windGust: 0.6, pressure: 1033.9, precipRate: 0, precipTotal: 0 };
