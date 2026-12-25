@@ -111,7 +111,6 @@ a{color:inherit;text-underline-offset:3px}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;margin-top:20px}.hours div{display:grid;grid-template-rows:44px 20px 20px;align-items:end}
 .hours i{display:block;height:20%;border-radius:4px;background:var(--line)}.hours .l1 i{height:55%;background:color-mix(in srgb,var(--good) 38%,var(--panel))}.hours .l2 i{height:100%;background:var(--good)}
 .hours small{font-size:13px;line-height:20px;color:var(--soft);white-space:nowrap;width:0}.hours .t{color:var(--ink);font-weight:500}
-.moments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;margin:20px 0 0}.moments dt{color:var(--soft);font-weight:500}.moments dd{margin:0;color:var(--soft)}.moments b{display:block;color:var(--ink);font-size:20px;line-height:1.3;font-weight:600}
 #inGraph{margin-top:28px}#inBody h3{margin-top:0}.intip{margin-top:22px}.intip:empty{display:none}
 .lock{display:grid;grid-template-columns:minmax(0,280px) auto;gap:6px 10px;justify-content:start;margin-top:18px}.lock label{grid-column:1/-1;font-weight:500}
 .lock input{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--yday);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -182,7 +181,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
 .moreins[aria-expanded=false] .l,.moreins[aria-expanded=true] .m{display:none}
 /* Seccions resumides: d'entrada només els valors, i la resta amb «Més detalls» o tocant-los. */
 .mini .moreins{margin:8px 0 -10px}
-.mini:not(.open) :is(.met .ver,.met .spark,.compass,.obre .ic,#recSince,.intip p,.vent h3,.vent .ins p,#ventPlan,#ventMoments){display:none}
+.mini:not(.open) :is(.met .ver,.met .spark,.compass,.obre .ic,#recSince,.intip p,.vent h3,.vent .ins p,#ventPlan){display:none}
 .mini:not(.open) :is(.metrics,#recs){cursor:pointer}
 .mini:not(.open) .metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:16px}.mini:not(.open) .metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mini:not(.open) .met{padding:10px 12px;border-radius:12px}.mini:not(.open) .met .lab{font-size:14px;line-height:1.25}.mini:not(.open) .met .val{font-size:26px;margin-top:auto}.mini:not(.open) .met .val small{font-size:14px;margin-left:3px}
@@ -206,7 +205,7 @@ details{margin-top:18px}summary{cursor:pointer;padding-block:10px;font-weight:50
  table{font-size:14px}#fixRows td+td{white-space:nowrap}#corregides :is(th,td){padding-inline:3px}
  .ins{grid-column:1/-1}.insights:not(.all) .ins:nth-child(n+4){display:none}.insights:not(:has(>:nth-child(4)))+.moreins{display:none}.insights:has(>:nth-child(4))+.moreins{display:flex}.ins.top{grid-template-columns:30px 1fr}.ins.top .ic{width:30px;height:30px}.insights{gap:24px}
  .mini:not(.open) .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.mini:not(.open) .metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
- .moments{grid-template-columns:1fr}.metrics,.recs{grid-template-columns:repeat(2,minmax(0,1fr))}.recs{gap:22px 18px}
+ .metrics,.recs{grid-template-columns:repeat(2,minmax(0,1fr))}.recs{gap:22px 18px}
  .sec{padding-block:28px 0}.metrics{gap:10px;margin-top:16px}.met svg.spark{height:28px;margin-top:8px}
  .met{padding:12px 14px 10px}.met .val{font-size:28px}.met .ver{font-size:15px;line-height:1.3}.met .val small{font-size:15px}
  .curios{gap:26px 18px}.chart{height:240px}.chart.short{height:130px}

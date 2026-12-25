@@ -51,7 +51,6 @@ export default {
   'Pressió mitjana': 'Presión media',
   'Índex UV màxim': 'Índice UV máximo',
   'Sol màxim: {0} W/m²': 'Sol máximo: {0} W/m²',
-  'Punt de rosada mitjà': 'Punto de rocío medio',
   '°C, mitjana de cada dia': '°C, media de cada día',
   '%, mitjana de cada dia': '%, media de cada día',
   'km/h, mitjana de cada dia': 'km/h, media de cada día',
@@ -659,4 +658,10 @@ export default {
   'Ara a dins i a fora l’aire té la mateixa humitat, més o menys.': 'Ahora el aire de dentro y el de fuera tienen más o menos la misma humedad.',
   'El punt de rosada diu quanta aigua porta l’aire: com més alt, més humit.': 'El punto de rocío indica cuánta agua lleva el aire: cuanto más alto, más húmedo.',
   'Temperatura i punt de rosada d’avui, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperatura y punto de rocío de hoy, dentro y fuera. Usa las flechas para recorrerlo.',
+  'Temperatura a fora i a dins': 'Temperatura fuera y dentro',
+  'Mitjana: a fora {0}, a dins {1}': 'Media: fuera {0}, dentro {1}',
+  'Sense lectures de dins': 'Sin lecturas de dentro',
+  'A dins i a fora': 'Dentro y fuera',
+  'A dins i a fora, mitjana de cada dia': 'Dentro y fuera, media de cada día',
+  'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperatura y punto de rocío, dentro y fuera. Usa las flechas para recorrerlo.',
 };

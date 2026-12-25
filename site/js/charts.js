@@ -284,7 +284,8 @@ export function spark(points, key, zero, gap = 45) {
 }
 
 /** A dins i a fora en un sol eix de graus: la temperatura amb línia contínua i el punt de rosada puntejat. */
-export function indoorChart(svg, inside, outside) {
+export function indoorChart(svg, inside, outside, o = {}) {
+  const { max = 1440, ticks: marks = [0, 6, 12, 18, 24].map((h) => [h * 60, T`${h} h`]), slots = Array.from({ length: 97 }, (_, i) => i * 15), tol = 10, gap = 45, title = clock, about: label = T`Temperatura i punt de rosada d’avui, a dins i a fora. Fes servir les fletxes per recórrer-lo.` } = o;
   clear(svg);
   const sides = [{ pts: outside, color: 'var(--yday)' }, { pts: inside, color: 'var(--today)' }];
   const kinds = [{ key: 'dew', attrs: { 'stroke-width': 3, 'stroke-dasharray': '0.1 6' } }, { key: 'temp', attrs: { 'stroke-width': 2.8 } }];
@@ -293,19 +294,41 @@ export function indoorChart(svg, inside, outside) {
   if (!W || !values.length) { svg.setAttribute('aria-label', T`Gràfic sense dades`); svg.append(el('text', { x: 0, y: 30 }, T`No hi ha dades per a aquest gràfic.`)); return; }
   const L = 34, R = 12, above = 10, b = 26;
   const ticks = niceTicks(Math.min(...values), Math.max(...values, Math.min(...values) + 1));
-  const x = (m) => L + (m / 1440) * (W - L - R);
+  const x = (m) => L + (m / max) * (W - L - R);
   const y = (v) => above + (1 - (v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (H - above - b);
   axis(svg, ticks, y, W, L, 1);
-  for (const h of [0, 6, 12, 18, 24]) svg.append(el('text', { x: x(h * 60), y: H - 6, 'text-anchor': h === 24 ? 'end' : 'middle' }, T`${h} h`));
-  for (const k of kinds) for (const o of sides) svg.append(el('path', { d: path(o.pts.map((p) => [p.m, p[k.key]]), x, y, 45), fill: 'none', stroke: o.color, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...k.attrs }));
-  svg.setAttribute('aria-label', T`Temperatura i punt de rosada d’avui, a dins i a fora. Fes servir les fletxes per recórrer-lo.`);
+  for (const [at, text] of marks) svg.append(el('text', { x: x(at), y: H - 6, 'text-anchor': at === max ? 'end' : 'middle' }, text));
+  for (const k of kinds) for (const o of sides) svg.append(el('path', { d: path(o.pts.map((p) => [p.m, p[k.key]]), x, y, gap), fill: 'none', stroke: o.color, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...k.attrs }));
+  svg.setAttribute('aria-label', label);
   const hair = el('line', { y1: above, y2: H - b, stroke: 'var(--soft)', visibility: 'hidden' });
   svg.append(hair);
-  const near = (pts, m, key) => pts.reduce((p, q) => (isNum(q[key]) && Math.abs(q.m - m) <= 10 && (!p || Math.abs(q.m - m) < Math.abs(p.m - m)) ? q : p), null);
+  const near = (pts, m, key) => pts.reduce((p, q) => (isNum(q[key]) && Math.abs(q.m - m) <= tol && (!p || Math.abs(q.m - m) < Math.abs(p.m - m)) ? q : p), null);
   const read = (pts, m, key) => { const p = near(pts, m, key); return p ? `${num(p[key])}°` : '–'; };
   const row = (name, m, key) => `${name}: ${T`A dins`.toLowerCase()} ${read(inside, m, key)}, ${T`A fora`.toLowerCase()} ${read(outside, m, key)}`;
-  interact(svg, 97, (i) => x(i * 15), (i) => `${clock(i * 15)}\n${row(T`Temperatura`, i * 15, 'temp')}\n${row(T`Punt de rosada`, i * 15, 'dew')}`, (i) => {
+  interact(svg, slots.length, (i) => x(slots[i]), (i) => `${title(slots[i])}\n${row(T`Temperatura`, slots[i], 'temp')}\n${row(T`Punt de rosada`, slots[i], 'dew')}`, (i) => {
     if (i === null) hair.setAttribute('visibility', 'hidden');
-    else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(i * 15)); hair.setAttribute('x2', x(i * 15)); }
+    else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(slots[i])); hair.setAttribute('x2', x(slots[i])); }
   });
+}
+
+/** Temperatura mitjana de cada barra de l'historial, a dins (`inT`) i a fora (`outT`). */
+export function pairHistory(svg, bars, o, pick) {
+  clear(svg);
+  const vals = bars.flatMap((d) => [d.inT, d.outT]).filter(isNum);
+  if (!vals.length || !svg.clientWidth) { empty(svg); return; }
+  const ticks = niceTicks(Math.min(...vals), Math.max(...vals, Math.min(...vals) + 1));
+  const { x, y, slot } = frame(svg, bars, ticks, 12, 26);
+  for (const [key, color] of [['outT', 'var(--yday)'], ['inT', 'var(--today)']]) {
+    svg.append(el('path', { d: path(bars.map((d, i) => [i, d[key]]), x, y, 1), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    // Amb poques barres, o amb un sol dia de dades, els punts fan que es vegi.
+    bars.forEach((d, i) => { if (isNum(d[key]) && (bars.length <= 31 || (!isNum(bars[i - 1]?.[key]) && !isNum(bars[i + 1]?.[key])))) svg.append(el('circle', { cx: x(i), cy: y(d[key]), r: slot < 8 ? 2.5 : 4, fill: color })); });
+  }
+  about(svg, o.name);
+  const v = (q) => (isNum(q) ? `${num(q)}°` : '–');
+  const hair = el('line', { y1: 12, y2: svg.clientHeight - 26, stroke: 'var(--soft)', visibility: 'hidden' });
+  svg.append(hair);
+  interact(svg, bars.length, x, (i) => `${bars[i].name}\n${T`A dins`}: ${v(bars[i].inT)}\n${T`A fora`}: ${v(bars[i].outT)}${hint(bars[i], pick)}`, (i) => {
+    if (i === null) hair.setAttribute('visibility', 'hidden');
+    else { hair.setAttribute('visibility', 'visible'); hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); }
+  }, pick);
 }

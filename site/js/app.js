@@ -3,7 +3,7 @@ import { onDay, since, num, deg, clock, clockMs, dayShort, dayFull, dayLong, wee
 import { T, lang } from './i18n.js';
 import * as I from './insights.js';
 import * as P from './period.js';
-import { dayChart, indoorChart, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
+import { dayChart, indoorChart, pairHistory, spanChart, rangeHistory, columnHistory, roseHistory, spark, el, showTip, hideTip } from './charts.js';
 import { drawScene } from './scene.js';
 import { previewSky } from './sky.js';
 import { mergeLive, fromCsv } from './readings.js';
@@ -84,12 +84,12 @@ function metrics() {
   const { cur, today } = ctx, v = I.verdicts(ctx);
   const card = metric(today, undefined, true);
   $('metrics').replaceChildren(
+    card(T`Temperatura`, num(cur.temp), '°C', isNum(today.at(-1)?.temp) && isNum(ctx.sum.tmin) ? T`Avui: mínima ${deg(ctx.sum.tmin)}, màxima ${deg(ctx.sum.tmax)}` : '', 'temp'),
     card(T`Humitat`, num(cur.hum, 0), '%', v.hum, 'hum'),
     card(T`Vent`, num(cur.wind), 'km/h', v.wind, 'wind', true, isNum(cur.dir) && cur.wind >= 2 ? compass(cur.dir) : null),
     card(T`Pluja d’avui`, num(cur.rain), 'mm', v.rain, 'rain', true),
     card(T`Pressió`, num(cur.press, 0), 'hPa', v.press, 'press'),
     card(T`Índex UV`, num(cur.uv, 0), '', isNum(cur.solar) ? T`${v.uv}. Sol: ${num(cur.solar, 0)} W/m²` : v.uv, 'solar', true),
-    card(T`Punt de rosada`, num(cur.dew), '°C', v.dew, 'dew'),
   );
 }
 
@@ -150,7 +150,7 @@ function periodHero() {
 
 function periodMetrics() {
   const { sum, single, points: pts, rows, n } = per;
-  const src = single ? pts : rows.map((r) => ({ ...r, m: (daysBetween(per.from, r.d) / (n - 1)) * 1440 }));
+  const src = single ? pts : rows.map((r) => ({ ...r, temp: r.tavg, m: (daysBetween(per.from, r.d) / (n - 1)) * 1440 }));
   const card = metric(src, single ? 45 : (1440 / (n - 1)) * 1.5, true);
   const span = (k, unit, digits = 0) => {
     const v = src.map((p) => p[k]).filter(isNum);
@@ -158,12 +158,12 @@ function periodMetrics() {
   };
   const wet = per.wet.length;
   $('metrics').replaceChildren(
+    card(T`Temperatura mitjana`, num(sum.tavg), '°C', isNum(sum.tmin) ? T`Entre ${deg(sum.tmin)} i ${deg(sum.tmax)}` : T`Sense lectures`, 'temp'),
     card(T`Humitat mitjana`, num(sum.hum, 0), '%', span('hum', ' %'), 'hum'),
     card(T`Vent mitjà`, num(sum.wind), 'km/h', isNum(sum.gust) ? T`Ratxa màxima: ${num(sum.gust, 0)} km/h` : T`Sense lectures`, 'wind', true),
     card(T`Pluja`, num(sum.rain), 'mm', !isNum(sum.rain) ? T`Sense lectures` : single ? (sum.rain > 0 ? T`Va ploure` : T`No va ploure`) : wet ? T`Va ploure ${plural(wet, T`dia`, T`dies`)}` : T`Cap dia de pluja`, 'rain', true),
     card(T`Pressió mitjana`, num(sum.press, 0), 'hPa', span('press', ' hPa'), 'press'),
     card(T`Índex UV màxim`, num(sum.uv, 0), '', isNum(sum.solar) ? T`Sol màxim: ${num(sum.solar, 0)} W/m²` : T`Sense lectures`, 'solar', true),
-    card(T`Punt de rosada mitjà`, num(sum.dew), '°C', span('dew', '°', 1), 'dew'),
   );
 }
 
@@ -289,6 +289,32 @@ const MORE = [
     second: { key: 'uv', when: (d) => d.uv > 0, min: 3, color: 'var(--press)' }, text: (d) => T`Radiació: ${num(d.solar, 0)} W/m²\nÍndex UV: ${num(d.uv, 0)}` },
   { name: T`Energia solar, kWh/m²`, info: 'kwh', color: 'var(--ray)', zero: true, line: (b) => b.kwh, sum: (l) => { const v = l.map((b) => b.kwh).filter(isNum); return v.length ? T`Total: ${num(v.reduce((a, b) => a + b, 0))} kWh/m²` : T`Sense lectures`; }, keys: [['box', T`Total rebut`]], draw: columnHistory, key: 'kwh', min: 0.5, text: (d) => T`Total: ${num(d.kwh, 2)} kWh/m²` },
 ];
+/** Fila de «Més dades» amb la temperatura de fora i de dins. Les dades de dins arriben a part. */
+const HOME = { name: T`Temperatura a fora i a dins`, color: 'var(--today)', line: (b) => b.inT,
+  sum: (l) => { const both = l.filter((b) => isNum(b.inT) && isNum(b.outT)); const mean = (k) => both.reduce((a, b) => a + b[k], 0) / both.length;
+    return both.length ? T`Mitjana: a fora ${deg(mean('outT'))}, a dins ${deg(mean('inT'))}` : T`Sense lectures de dins`; },
+  keys: [['', T`A dins`, 'var(--today)'], ['', T`A fora`, 'var(--yday)']], draw: pairHistory };
+let homeRun = 0;
+async function homeHistory() {
+  const run = ++homeRun, at = shown;
+  HOME.box.hidden = !indoor || !at;
+  if (HOME.box.hidden) return;
+  const mean = (a) => { const v = a.filter(isNum); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  let bars;
+  if (at.bars[0]?.unit === 'hour') {
+    let inside = [], outside = [];
+    try { [inside, outside] = await Promise.all([indoorPoints(at.bars[0].from), loadPoints(at.bars[0].from)]); } catch (e) { console.warn(e); }
+    if (run !== homeRun) return;
+    const hour = (pts, hr) => mean(pts.filter((p) => Math.floor(p.m / 60) === hr).map((p) => p.temp));
+    bars = at.bars.map((b) => ({ ...b, inT: hour(inside, b.h), outT: hour(outside, b.h) }));
+  } else {
+    const days = P.allDays(ctx);
+    const of = (rows, b) => mean(rows.filter((r) => r.d >= b.from && r.d <= b.to).map((r) => r.tavg));
+    bars = at.bars.map((b) => ({ ...b, inT: of(indoor.daily, b), outT: of(days, b) }));
+  }
+  HOME.data = { bars, pick: at.pick };
+  HOME.refresh();
+}
 const INFO = {
   temp: T`Cada barra va de la temperatura mínima a la màxima.\n\nLa sensació tèrmica és la temperatura que nota el cos: el vent la fa baixar quan fa fred, i la humitat la fa pujar quan fa calor. Només es dibuixa quan surt de la barra.\n\nLa franja grisa és el que és habitual en aquestes dates.`,
   rain: T`1 mm de pluja és 1 litre d’aigua per metre quadrat.\n\nLa intensitat és el ritme amb què queia en el moment més fort. Fins a 2 mm/h la pluja és feble, i a partir de 15, forta.`,
@@ -315,15 +341,17 @@ function infoButton(key, name) {
 for (const n of document.querySelectorAll('[data-info]')) n.append(infoButton(n.dataset.info, n.textContent));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.why, .chart, .hours')) hideTip(); });
 let shown = null; // les barres que es veuen ara a l'historial
-for (const o of MORE) {
+for (const o of [HOME, ...MORE]) {
   const svg = el('svg', { class: 'chart', tabindex: 0, role: 'img' });
   const sum = h('span', 'sum'), key = h('p', 'legend', ...o.keys.map(([mark, text, color]) => { const c = h('i', `k ${mark}`); c.style.background = color ?? o.color; return h('span', '', c, text); }));
   const title = h('b', '', o.name);
-  title.append(infoButton(o.info, o.name));
+  if (o.info) title.append(infoButton(o.info, o.name));
   const box = h('details', '', h('summary', '', ico('next'), title, sum, h('span', 'mini')), key, svg);
-  o.paint = () => { if (box.open && shown) o.draw(svg, shown.bars, o, shown.pick); };
+  o.box = box;
+  const data = () => (o === HOME ? o.data : shown);
+  o.paint = () => { if (box.open && data()) o.draw(svg, data().bars, o, data().pick); };
   o.refresh = () => {
-    const n = shown.bars.length, step = 1440 / Math.max(1, n - 1);
+    const shown = data(), n = shown.bars.length, step = 1440 / Math.max(1, n - 1);
     sum.textContent = o.sum(shown.bars);
     const s = spark(shown.bars.map((b, i) => ({ m: i * step, v: o.line(b) })), 'v', o.zero, step * 1.5);
     s.firstChild?.setAttribute('stroke', o.color);
@@ -331,6 +359,7 @@ for (const o of MORE) {
     o.paint();
   };
   box.addEventListener('toggle', () => { hideTip(); o.paint(); });
+  if (o === HOME) box.hidden = true;
   $('histMore').append(box);
 }
 const moreCharts = () => { for (const o of MORE) o.refresh(); };
@@ -357,7 +386,7 @@ async function history() {
   $('normKey').hidden = !ctx.normals || unit === 'hour';
   rangeHistory($('tempHist'), bars, { lo: 'tmin', hi: 'tmax', band: true, wick: { lo: 'fmin', hi: 'fmax' }, onWick: (any) => { $('wickKey').hidden = !any; $('wickNone').hidden = any || !bars.some((b) => isNum(b.fmax)); }, unit: '°', color: 'var(--today)', name: T`Temperatura mínima i màxima` }, pick);
   columnHistory($('rainHist'), bars, { key: 'rain', min: 5, color: 'var(--rain)', name: T`Pluja i intensitat`, second: { key: 'rate', when: (d) => d.rain > 0 && d.rate > 0, min: 2, color: 'var(--today)' }, text: (d) => `${num(d.rain)} mm${d.rain > 0 && d.rate > 0 ? T`\nIntensitat màxima: ${num(d.rate)} mm/h` : ''}` }, pick);
-  shown = { bars, pick }; moreCharts();
+  shown = { bars, pick }; moreCharts(); homeHistory();
 
   const rest = (d) => [`${num(d.hum, 0)} %`, deg(d.dew), `${num(d.wind)} km/h`, `${num(d.gust, 0)} km/h`, d.rose ? windPoint(P.mainWind(d.rose).i * 45) : '–', `${num(d.press, 0)} hPa`, `${num(d.solar, 0)} W/m²`, num(d.uv, 0)];
   const cell = (...c) => h('tr', '', ...c.map((x) => h('td', '', x)));
@@ -452,16 +481,61 @@ const token = {
   set(v) { this.value = v; try { if (v) localStorage.setItem(TOKEN, v); else localStorage.removeItem(TOKEN); } catch { /* queda a la memòria */ } },
 };
 
+const withDew = (pts) => pts.map((p) => ({ ...p, dew: dewPoint(p.temp, p.hum) }));
+/** La llegenda del gràfic porta els valors d'ara o, amb dates triades, les mitjanes. */
+const inKey = (a, b, c, d) => [['kTempIn', a], ['kDewIn', b], ['kTempOut', c], ['kDewOut', d]].forEach(([id, v]) => { $(id).textContent = deg(v); });
 function inChart() {
-  const inside = inCtx.today.map((p) => ({ ...p, dew: dewPoint(p.temp, p.hum) }));
-  indoorChart($('inChart'), inside, ctx.today);
+  $('inGraph').hidden = false;
+  $('inGraphTitle').textContent = T`Avui, a dins i a fora`;
+  indoorChart($('inChart'), withDew(inCtx.today), ctx.today);
   const now = dewPoint(inCtx.cur.temp, inCtx.cur.hum), out = ctx.cur.dew;
-  // La llegenda porta els valors d'ara.
-  for (const [id, v] of [['kTempIn', inCtx.cur.temp], ['kDewIn', now], ['kTempOut', ctx.cur.temp], ['kDewOut', out]]) $(id).textContent = deg(v);
+  inKey(inCtx.cur.temp, now, ctx.cur.temp, out);
   $('inDryness').textContent = inCtx.stale || ctx.stale || !isNum(now) || !isNum(out) ? ''
     : now - out >= 1 ? T`Ara l’aire de fora és més sec: ventilar traurà humitat de casa.`
       : out - now >= 1 ? T`Ara l’aire de fora és més humit: ventilar ficarà humitat a casa.`
         : T`Ara a dins i a fora l’aire té la mateixa humitat, més o menys.`;
+}
+const inDays = new Map();
+/** Lectures de dins d'un dia. Avui i ahir ja hi són; la resta es demana al servei quan cal. */
+async function indoorPoints(d) {
+  if (d === ctx.date) return inCtx.today;
+  if (d === addDays(ctx.date, -1) && inCtx.yesterday.length) return inCtx.yesterday;
+  if (inSample || !data.indoorUrl || !indoor.daily.some((r) => r.d === d)) return [];
+  if (!inDays.has(d)) {
+    const saved = token.get();
+    const job = fetch(`${data.indoorUrl}/v1/readings?sensor=interior&day=${d}`, { headers: saved ? { Authorization: `Bearer ${saved}` } : {}, signal: AbortSignal.timeout(20000) })
+      .then(async (r) => { if (!r.ok) throw new Error(`Interior ${d}: HTTP ${r.status}`); return In.toSeries((await r.json()).points, data.station.tz).filter((p) => p.d === d); });
+    inDays.set(d, job);
+    job.catch(() => inDays.delete(d));
+  }
+  return inDays.get(d);
+}
+
+/** El gràfic de dins i fora de les dates triades: un dia sencer, o la mitjana de cada dia. */
+async function periodInChart() {
+  const p = per, { rows } = In.indoorDays(inCtx.daily, p.from, p.to);
+  const mean = (a) => { const v = a.filter(isNum); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  let inside = [], outside = p.points, options;
+  if (!rows.length) { $('inGraph').hidden = true; return; }
+  const inRows = rows.map((r) => ({ d: r.d, temp: r.tavg, dew: dewPoint(r.tavg, r.havg) }));
+  if (p.single) {
+    try { inside = withDew(await indoorPoints(p.from)); } catch (e) { console.warn(e); }
+    if (per !== p) return; // mentrestant s'ha triat una altra cosa
+    options = { about: T`Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.` };
+  } else {
+    const at = (r) => ({ ...r, m: daysBetween(p.from, r.d) });
+    inside = inRows.map(at); outside = p.rows.map((r) => at({ d: r.d, temp: r.tavg, dew: r.dew }));
+    const n = p.n, k = Math.min($('inChart').parentElement.clientWidth < 500 ? 3 : 6, n);
+    options = { max: n - 1, slots: Array.from({ length: n }, (_, i) => i), tol: 0, gap: 1, title: (i) => capital(dayLong(addDays(p.from, i))),
+      ticks: [...new Set(Array.from({ length: k }, (_, i) => Math.round((i * (n - 1)) / (k - 1))))].map((i) => [i, dayShort(addDays(p.from, i))]),
+      about: T`Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.` };
+  }
+  $('inGraph').hidden = !inside.length;
+  if (!inside.length) return;
+  $('inGraphTitle').textContent = p.single ? T`A dins i a fora` : T`A dins i a fora, mitjana de cada dia`;
+  $('inDryness').textContent = '';
+  inKey(mean(inside.map((q) => q.temp)), mean(inside.map((q) => q.dew)), p.sum.tavg, p.sum.dew);
+  indoorChart($('inChart'), inside, outside, options);
 }
 function inShow(state, note) {
   $('interior').hidden = $('navIndoor').hidden = false;
@@ -486,7 +560,6 @@ function ventilate() {
     n.onpointerleave = (e) => { if (e.pointerType === 'mouse') hideTip(); };
     return n;
   }));
-  $('ventMoments').replaceChildren(...list.map((m) => h('div', m.kind, h('dt', '', m.name), h('dd', '', h('b', '', m.when), m.text))));
 }
 /** La temperatura de dins, en petit a la capçalera. Només en directe i si és recent. */
 function indoorPeek() {
@@ -500,8 +573,8 @@ function renderIndoor() {
   indoorPeek();
   $('interior').classList.toggle('stale', inCtx.stale);
   ventilate();
+  homeHistory();
   if (per) { periodIndoor(); return; }
-  $('inGraph').hidden = false;
   const { cur, diff } = inCtx;
   inShow(cur ? 'open' : 'empty', In.indoorNote(inCtx));
   if (!cur) return;
@@ -519,7 +592,6 @@ function renderIndoor() {
 function periodIndoor() {
   const { rows, days } = In.indoorDays(inCtx.daily, per.from, per.to);
   inShow(days ? 'open' : 'empty', days ? '' : T`No hi ha lectures de dins d’aquestes dates.`);
-  $('inGraph').hidden = true;
   $('inTip').replaceChildren();
   if (!days) return;
   const pts = rows.map((r) => ({ temp: r.tavg, hum: r.havg, m: (daysBetween(per.from, r.d) / Math.max(1, per.n - 1)) * 1440 }));
@@ -529,6 +601,7 @@ function periodIndoor() {
     card(T`Temperatura mitjana`, num(r.tavg), '°C', T`Entre ${deg(r.tmin)} i ${deg(r.tmax)}`, 'temp'),
     card(T`Humitat mitjana`, num(r.havg, 0), '%', T`Entre ${num(r.hmin, 0)} i ${num(r.hmax, 0)} %`, 'hum'),
   );
+  periodInChart();
 }
 
 async function loadIndoor() {
@@ -560,7 +633,7 @@ $('inForm').addEventListener('submit', async (e) => {
 });
 
 const cel = new URLSearchParams(location.search).get('cel');
-function draw() { drawScene($('scene'), previewSky(per ? P.sceneContext(per) : ctx, cel)); day(); history(); if (!per && inCtx?.cur && indoor) inChart(); }
+function draw() { drawScene($('scene'), previewSky(per ? P.sceneContext(per) : ctx, cel)); day(); history(); homeHistory(); if (!per && inCtx?.cur && indoor) inChart(); }
 let paintRun = 0;
 /** Pinta tota la pàgina, en directe o amb les dates triades. */
 async function paint() {

@@ -51,7 +51,6 @@ export default {
   'Pressió mitjana': 'Average pressure',
   'Índex UV màxim': 'Highest UV index',
   'Sol màxim: {0} W/m²': 'Peak sun: {0} W/m²',
-  'Punt de rosada mitjà': 'Average dew point',
   '°C, mitjana de cada dia': '°C, daily average',
   '%, mitjana de cada dia': '%, daily average',
   'km/h, mitjana de cada dia': 'km/h, daily average',
@@ -659,4 +658,10 @@ export default {
   'Ara a dins i a fora l’aire té la mateixa humitat, més o menys.': 'Right now the air inside and outside holds about the same moisture.',
   'El punt de rosada diu quanta aigua porta l’aire: com més alt, més humit.': 'The dew point shows how much water the air holds: the higher, the more humid.',
   'Temperatura i punt de rosada d’avui, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Today’s temperature and dew point, indoors and outdoors. Use the arrow keys to move through it.',
+  'Temperatura a fora i a dins': 'Temperature outside and inside',
+  'Mitjana: a fora {0}, a dins {1}': 'Average: {0} outside, {1} inside',
+  'Sense lectures de dins': 'No indoor readings',
+  'A dins i a fora': 'Indoors and outdoors',
+  'A dins i a fora, mitjana de cada dia': 'Indoors and outdoors, daily average',
+  'Temperatura i punt de rosada, a dins i a fora. Fes servir les fletxes per recórrer-lo.': 'Temperature and dew point, indoors and outdoors. Use the arrow keys to move through it.',
 };

@@ -2,6 +2,7 @@
 //   POST /v1/readings  (clau de la placa)   {"sensor":"interior","readings":[[epoch, temp, hum], …]}
 //   POST /v1/login     {"password":"…"}     → {"token":"…"}
 //   GET  /v1/readings?sensor=interior&since=epoch   (token)
+//   GET  /v1/readings?sensor=interior&day=AAAA-MM-DD   → només les lectures d'aquell dia (token)
 // Les taules es creen soles: no cal executar cap migració.
 
 const SCHEMA = [
@@ -117,6 +118,13 @@ async function read(url, request, env, now, reply) {
   const sensor = url.searchParams.get('sensor') ?? 'interior';
   if (!SENSOR.test(sensor)) return reply({ error: 'sensor incorrecte' }, 400);
   await prepareDb(env.DB);
+  // Un dia concret, per quan a la web es trien dates passades.
+  const day = url.searchParams.get('day');
+  if (day !== null) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return reply({ error: 'dia incorrecte' }, 400);
+    const { results } = await env.DB.prepare('SELECT t, temp, hum FROM readings WHERE sensor = ?1 AND t >= ?2 AND t < ?3 ORDER BY t').bind(sensor, dayStart(day, env.TZ_NAME), dayStart(nextDay(day), env.TZ_NAME)).all();
+    return reply({ points: results.map((p) => [p.t, p.temp, p.hum]) });
+  }
   const today = local(now, env.TZ_NAME).d;
   const yesterday = local(dayStart(today, env.TZ_NAME) - 3600, env.TZ_NAME).d;
   // La web només demana el que li falta: així no es rellegeixen dos dies cada 5 minuts.
