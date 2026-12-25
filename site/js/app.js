@@ -454,9 +454,10 @@ const token = {
 
 function inChart() {
   const inside = inCtx.today.map((p) => ({ ...p, dew: dewPoint(p.temp, p.hum) }));
-  indoorChart($('inChart'), inside, ctx.today, { key: 'temp', name: T`Temperatura` });
-  indoorChart($('inDew'), inside, ctx.today, { key: 'dew', name: T`Punt de rosada`, shade: true });
+  indoorChart($('inChart'), inside, ctx.today);
   const now = dewPoint(inCtx.cur.temp, inCtx.cur.hum), out = ctx.cur.dew;
+  // La llegenda porta els valors d'ara.
+  for (const [id, v] of [['kTempIn', inCtx.cur.temp], ['kDewIn', now], ['kTempOut', ctx.cur.temp], ['kDewOut', out]]) $(id).textContent = deg(v);
   $('inDryness').textContent = inCtx.stale || ctx.stale || !isNum(now) || !isNum(out) ? ''
     : now - out >= 1 ? T`Ara l’aire de fora és més sec: ventilar traurà humitat de casa.`
       : out - now >= 1 ? T`Ara l’aire de fora és més humit: ventilar ficarà humitat a casa.`
